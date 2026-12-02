@@ -1,76 +1,173 @@
-# Callis
+<div align="center">
 
-**面向无人车导航的无人机临空三维语义建图系统**
+<br/>
 
-> **2026-11-30 v2.0 架构转向**：项目已全面切换至**对齐采购文件 [doc/source.pdf](doc/source.pdf) 与目标实装硬件的 ≥100 m 高空测绘主线**（M400 级平台、≥200 m 多回波 70° 雷达、1024×1024@10 Hz 外同步下视 RGB、≥200 Hz IMU、RTK+定向 GNSS、妙算 3 机载实时建图、黑砂 D200 机库、汉讯自组网及无人车 500 m 失星里程计）。**原 7 m 低空穿街原型（含 UAV 端 `FAST-LIO` 与低空 `SUPER` 避障）已归档冻结，UAV 端改为 GNSS/RTK + IMU 主导的多方案开放探索**。完整规划见 [v2.0 技术路线图](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [仓库工作指引](AGENTS.md)。
+<h1>CALLIS</h1>
 
-[快速开始](#快速开始) · [数据流与进度](#数据流与当前进度) · [模块导航](#模块导航) · [技术路线图 (v2.0)](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) · [仓库工作指引](AGENTS.md)
+<p><strong>7 m 近空三维语义建图、三维避障与 VLM 主动侦察</strong></p>
 
-## 快速开始
+<p>
+  <a href="https://github.com/s1nyon/CALLIS/tree/high-alt"><code>high-alt</code> · 100 m 高空主线</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <strong><code>low-alt</code> · 7 m 低空分支</strong>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD">技术路线图</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="AGENTS.md">开发约定</a>
+</p>
 
-从仓库根目录运行。仿真使用 ROS Noetic、Gazebo Classic 和 PX4 v1.14.4。首次准备 PX4 与容器环境时，参见[开发与环境说明](doc/callis-super-development-plan.md)和[实时三维语义建图演示指南](doc/callis-live-semantic-mapping-demo.md)。
+<br/>
 
-**全城高精度三维语义建图与 VLM 主动侦察（推荐入口）**
+<img src="doc/assets/low_alt_hero.jpg" alt="CALLIS 7 m 近空穿街轨迹与全城三维语义地图" width="100%" />
+
+<p><sub>7 m AGL 穿街建图与 VLM 主动补扫（v9 全路线实测）· 4,342,343 真实体素 · 0.08 m 分辨率 · 实时轨迹与三维语义融合</sub></p>
+
+<br/>
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <h3>7 m</h3>
+      <sub>近空穿街航高</sub>
+    </td>
+    <td align="center" width="25%">
+      <h3>0.08 m</h3>
+      <sub>在线体素分辨率</sub>
+    </td>
+    <td align="center" width="25%">
+      <h3>4.34M</h3>
+      <sub>全城实测体素</sub>
+    </td>
+    <td align="center" width="25%">
+      <h3>+23.3%</h3>
+      <sub>VLM 120 s 补扫增益</sub>
+    </td>
+  </tr>
+</table>
+
+</div>
+
+<br/>
+
+## 概览
+
+`low-alt` 是 CALLIS 的 7 m 近空版本分支，面向街区级精细三维语义重建、近地障碍物穿行与大模型驱动的主动视角补扫。与 100 m 高空大范围测绘不同，近空场景中无人机贴近建筑立面与行道树飞行，能够以厘米级细节看清道路边缘、车辆与立面结构，但同时面临动态避障、局部遮挡空洞与长航程漂移重影三个直接问题。
+
+这一分支围绕近空约束组织了完整闭环：
+
+- **定位与消重影**：在街区立面约束充分的条件下运行 `FAST-LIO2` + 异步 GNSS 位姿修正，配合关键帧局部体素子图缓存（`keyframe_submap_store.py`）在后台无锁重拼，避免长距离漂移导致的双层墙面重影。
+- **防渗色语义融合**：前下视 30° RGB（`Semantic U-Net v2`）经前景膨胀 z-buffer、类别边界腐蚀、距离衰减投票与局部高度先验投射至 `0.08 m` 稀疏体素。证据不足的体素保持 `Unknown`，不做几何补点，也不猜测标签。
+- **VLM 主动补扫**：基础巡检结束后，系统对三维地图中的 `Unknown` 区域做分层聚类，在俯视图上标注 `H01–H10`（Set-of-Mark）供 Qwen-VL 决策；必要时调用三维语义沙盒（`callis_semantic_sandbox`）从多角度斜视核查遮挡区，并在悬停待命阶段通过本地 Web 控制台（`127.0.0.1:8088`）接收自然语言指令。
+
+<br/>
+
+<div align="center">
+  <img src="doc/assets/low_alt_detail.jpg" alt="CALLIS 7 m 近空建筑级三维语义细节" width="100%" />
+  <p><sub>0.08 m 体素精细语义重建 · 已知语义覆盖 73.8% · 仅渲染真实观测体素（VTK Sky-AO + Sun Relief）</sub></p>
+</div>
+
+<br/>
+
+## 系统链路
+
+```mermaid
+flowchart LR
+    A[卫星影像 SAM-Road] --> B[街区覆盖航线规划]
+    B --> C[7 m 穿街飞行与 SUPER 避障]
+    C --> D[MID-360 点云 + LIO/GNSS 修正]
+    C --> E[前下视 30° RGB U-Net v2 分割]
+    D --> F[0.08 m 实时融合与关键帧子图重拼]
+    E --> F
+    F --> G[Unknown 空洞聚类与 SoM 渲染]
+    G --> H[Qwen-VL + 三维语义沙盒决策]
+    H --> C
+```
+
+<br/>
+
+## 实测表现
+
+### 全城在线建图（v9 全路线实测）
+
+| 项目 | 实测值 | 说明 |
+| --- | --- | --- |
+| 真实体素总量 | `4,342,343` | `0.08 m` 体素，全部来自真实点云观测 |
+| 已知语义占比 | `73.8%` | Road `15.9%` · Building `23.8%` · Terrain `10.4%` · Vegetation `9.4%` · Sidewalk `8.5%` |
+| Unknown 占比 | `26.2%` | 诚实保留 7 m 航高与前下视 30° 视锥外及遮挡盲区 |
+
+### VLM 主动补扫对比（120 s 预算）
+
+| 阶段 | 已知语义覆盖率 | 已知语义体素 | Unknown 比例 |
+| --- | --- | --- | --- |
+| 常规覆盖航线结束后（Baseline） | `48.8%` | `208,578` | `52.1%` |
+| Qwen-VL 主动补扫 120 s 后 | **`72.1%` (`+23.3%`)** | **`~550,000` (`+341k`)** | **`37.3%`** |
+
+<br/>
+
+## 当前分支状态
+
+本分支基于 2026-12-02 仓库基线切出，用于与 `high-alt` 并行开发。目前工作区内的 7 m 组件状态如下：
+
+- **已完整保留并可直接运行测试**：`callis_road_segmentation`（`U-Net v2` 训练/实时推理）、`callis_semantic_fusion_3d`（`live_semantic_fusion.py`、`keyframe_submap_store.py`、`semantic_projection_filters.py`）、`callis_satellite_roads`、`callis_uav_survey`、`callis_semantic_sandbox`、`callis_vlm`、`callis_active_recon`（含 Web 控制台）、`livox_laser_simulation`、`callis_small_city.world`、`visualization/`。
+- **待在本分支补齐/恢复的 7 m 运行时组件**：`callis_lio_mapping`、`callis_uav_local_planning`、`third_party/FAST_LIO`、`third_party/SUPER` 源码、7 m MID-360 `callis_sim` 模型与 `shfiles/start.sh` 低空启动入口（该部分在 11 月 30 日切换高空主线时被覆盖或移除，后续将独立恢复在本分支，不影响 `high-alt`）。
+
+<br/>
+
+## 常用入口
+
+### 离线单元测试（当前可直接运行）
 
 ```bash
-# 方式 1：全城基线巡航 + SUPER 三维避障 + 异步 LIO+GNSS + 0.08 m 三维语义建图
-bash shfiles/start.sh live_semantic_mapping:=true gnss_fusion:=true planner:=super \
-  survey_route:=catkin_ws/src/callis_uav_survey/config/callis_7m_small_city_sam_road.json
+# 7 m 实时三维语义融合与关键帧子图重拼测试
+python3 catkin_ws/src/callis_semantic_fusion_3d/scripts/test_live_semantic_fusion.py
+python3 catkin_ws/src/callis_semantic_fusion_3d/scripts/test_keyframe_submap_store.py
+python3 catkin_ws/src/callis_semantic_fusion_3d/scripts/test_semantic_projection_filters.py
 
-# 方式 2：完整闭环（含 300 s Qwen VLM 主动补扫、三维语义沙盒与 http://127.0.0.1:8088 Web 控制台）
+# VLM 主动侦察、三维语义沙盒与 Web 控制台测试
+python3 -m unittest -v catkin_ws/src/callis_active_recon/scripts/test_active_recon.py
+python3 -m unittest -v catkin_ws/src/callis_active_recon/scripts/test_web_console.py
+python3 catkin_ws/src/callis_semantic_sandbox/scripts/test_semantic_sandbox.py
+python3 catkin_ws/src/callis_vlm/scripts/test_callis_vlm.py
+
+# 卫星路网提取与航线规划测试
+python3 catkin_ws/src/callis_uav_survey/scripts/test_network_survey_planner.py
+```
+
+### 7 m 在线闭环目标入口（待 7 m 仿真与规划包恢复后启用）
+
+```bash
+# 全城 7 m 巡航 + SUPER 避障 + 异步 LIO/GNSS + 0.08 m 实时三维语义建图 + 300 s VLM 主动补扫
 bash shfiles/start.sh gui:=true live_semantic_mapping:=true gnss_fusion:=true planner:=super \
   survey_route:=catkin_ws/src/callis_uav_survey/config/callis_7m_small_city_sam_road.json \
   active_recon:=vlm recon_budget_s:=300 standby_after_recon:=true
 ```
 
-**历史兼容入口**
+<br/>
 
-```bash
-# 基础仿真
-bash shfiles/start.sh
+## 模块结构
 
-# 旧版下视二分类道路分割演示（U-Net v0）
-bash shfiles/start.sh live_road:=true
-```
+| 目录 | 职责 |
+| --- | --- |
+| [`catkin_ws/src/callis_road_segmentation`](catkin_ws/src/callis_road_segmentation/README.md) | 7 m 前下视 7 类道路语义分割（`Semantic U-Net v2`）与实时推理节点 |
+| [`catkin_ws/src/callis_semantic_fusion_3d`](catkin_ws/src/callis_semantic_fusion_3d/README.md) | `0.08 m` 实时三维语义融合、防渗色滤镜与关键帧子图重拼 |
+| [`catkin_ws/src/callis_active_recon`](catkin_ws/src/callis_active_recon/README.md) | Unknown 空洞分层聚类、视点增益规划、SoM 渲染与 Web 自然语言控制台 |
+| [`catkin_ws/src/callis_semantic_sandbox`](catkin_ws/src/callis_semantic_sandbox/README.md) | 供 VLM 按需调用的三维语义沙盒斜视渲染引擎 |
+| [`catkin_ws/src/callis_vlm`](catkin_ws/src/callis_vlm/README.md) | Qwen LLM / VLM 决策客户端与提示词封装 |
+| [`catkin_ws/src/callis_satellite_roads`](catkin_ws/src/callis_satellite_roads/README.md) | 卫星影像 `SAM-Road` 路网提取 |
+| [`catkin_ws/src/callis_uav_survey`](catkin_ws/src/callis_uav_survey/README.md) | 路网拓扑覆盖航线规划与飞行采集 |
+| [`visualization`](visualization/README.md) | VTK 高质量全息/建筑渲染与同视角对比工具 |
 
-## 数据流与当前进度
+<br/>
 
-### v2.0 高空硬件对齐主线（当前推进）
+## 分支说明
 
-```mermaid
-flowchart TB
-    sat["10x10km 卫星影像"] --> sam["SAM-Road 路网提取与提速 (V1-01)"]
-    sam --> route["10km 仿地建图航线 (>=100m AGL, >=10m/s, V1-02)"]
-    route --> flight["M400 级平台 / PX4 仿真 / 精准降落 (V1-03)"]
-    flight --> sensors["3.3.3.2 同步传感 (250m LiDAR + 1024@10Hz RGB + 200Hz IMU + RTK/定向)"]
-    sensors --> georef["GNSS/RTK + IMU 高空定位与映射 (不用 FAST-LIO，多方案对比, V1-04)"]
-    sensors --> seg["机载实时多类道路分割 (妙算 3 TensorRT >=10Hz, V1-05)"]
-    georef --> fusion["机载滑窗三维语义建图 (C++ >=10Hz, 16GB 约束, V1-06)"]
-    seg --> fusion
-    fusion --> tx["增量分块压缩与 UHX 自组网 QoS 回传 (V1-07)"]
-    tx --> ugvmap["车端全局语义地图拼接与可通行产品 (V1-08)"]
-    ugvmap --> ugvnav["甲方无人车全局规划与导航"]
-    ugvodo["车端 500m 失星里程计 (<0.5m, 独立专项, V1-09)"] --> ugvnav
-    ugvmap -.可选空地配准.-> ugvodo
-```
+- **[`high-alt`](https://github.com/s1nyon/CALLIS/tree/high-alt)**：面向 100 m 高空测绘与实装硬件对齐的 v2.0 主线。
+- **`low-alt`**（当前分支）：面向 7 m 近空精细建图、避障穿街与 VLM 主动侦察的并行分支。
 
-- **当前第一步（Stage H0）**：在 `callis_sim` 中重构 M400 级飞机模型与贴近采购 3.3.3.2 的高空同步传感套装，建立公里级走廊仿真与 4.2 节分段 RMSE 真值评测链路，随后开展 GNSS/RTK 主导建图与高空语义分割的多算法并行实验。
-- **历史 v1.1 低空原型（已验证并冻结归档）**：原有 `7 m AGL` + `MID-360` + `SUPER` + 异步 `FAST-LIO+GNSS` + `Semantic U-Net v2` + `0.08 m` 重拼 + V2 Qwen 主动补扫闭环保留在仓库中（上述“快速开始”命令仍可用于复现历史基线），不再作为新主线迭代。
+<br/>
 
-## 模块导航
+---
 
-ROS 模块位于 `catkin_ws/src/`，历史低空原型叠加工作空间保留在 `catkin_ws/.fast_lio` 与 `catkin_ws/.super`。
-
-| 路线图 (v2.0) | 模块 | 当前职责与状态 |
-| --- | --- | --- |
-| P0 | [`callis_sim`](catkin_ws/src/callis_sim/README.md) | **Stage H0 改造重点**：M400 级无人机模型、3.3.3.2 对齐传感器（≥250 m 雷达 / 1024×1024@10 Hz 外同步相机 / 200 Hz IMU / RTK+定向 GNSS）与高空走廊仿真 |
-| V1-01 | [`callis_satellite_roads`](catkin_ws/src/callis_satellite_roads/README.md) | 卫星影像 `SAM-Road` 路网提取（向 10×10 km `<2 min` 与多地貌微调演进） |
-| V1-02 | [`callis_uav_survey`](catkin_ws/src/callis_uav_survey/README.md) | 多路口路网覆盖航线规划与采集（向 ≥100 m 仿地、≥10 m/s、10 km 级地理坐标航线演进） |
-| V1-04 *(待建)* | `callis_aerial_georef` | **UAV 端高空定位与几何建图主线**：GNSS/RTK + IMU 主导，多候选算法开放对比（不用 `FAST-LIO`） |
-| V1-05 | [`callis_road_segmentation`](catkin_ws/src/callis_road_segmentation/README.md) | 机载实时道路语义分割（转向 100 m 高空多地貌数据集与妙算 3 TensorRT 多主干选优） |
-| V1-06 | [`callis_semantic_fusion_3d`](catkin_ws/src/callis_semantic_fusion_3d/README.md) | 机载在线三维语义融合（向 100 m 高空滑窗 / C++ ≥10 Hz 演进，适配 16 GB 内存） |
-| V1-07~09 *(待建)* | `callis_map_transport` / `callis_ugv_map_server` / `callis_ugv_odometry` | 空地分块压缩 QoS 回传、车端全局拼接与可通行图、无人车 500 m 失星里程计（`<0.5 m`） |
-| V2 *(冻结可用)* | [`callis_semantic_sandbox`](catkin_ws/src/callis_semantic_sandbox/README.md) / [`callis_vlm`](catkin_ws/src/callis_vlm/README.md) / [`callis_active_recon`](catkin_ws/src/callis_active_recon/README.md) | 三维语义沙盒、Qwen LLM/VLM 客户端、主动侦察调度与 Web 控制台 |
-| 历史归档 | [`callis_lio_mapping`](catkin_ws/src/callis_lio_mapping/README.md) / [`callis_uav_local_planning`](catkin_ws/src/callis_uav_local_planning/README.md) / [`callis_rgb_keyframes`](catkin_ws/src/callis_rgb_keyframes/README.md) / [`callis_ground_projection_2d`](catkin_ws/src/callis_ground_projection_2d/README.md) | v1.1 7 m 低空原型资产（`FAST-LIO + GNSS`、近地 `SUPER` 避障、低空关键帧与二维拼图），归档保留不作新主线 |
-
-根目录 [`visualization/`](visualization/README.md) 统一维护高质量三维语义/几何地图渲染、修改前后同视角对比、卫星路网规划预览与 RViz 配置。入口脚本在 [`shfiles/`](shfiles/)，容器配置在 [`docker/`](docker/)，第三方源码在 [`third_party/`](third_party/)，实验产物与模型权重分别存放在 `artifacts/sitl/` 与 `artifacts/models/`。
+<div align="center">
+  <sub>MIT License · Copyright © 2026 s1nyon</sub>
+</div>
