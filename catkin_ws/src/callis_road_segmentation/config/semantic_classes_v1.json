@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "name": "Callis semantic classes v1",
+  "semantic_id_space": "uint8; stable map-facing ids",
+  "ignore_id": 255,
+  "classes": [
+    {"id": 0, "key": "unknown", "name_en": "Unknown", "name_zh": "未知", "color": "#64748B", "train_index": null, "trainable": false, "meaning": "No reliable semantic observation or prediction; never a normal scene-object class."},
+    {"id": 1, "key": "road", "name_en": "Road", "name_zh": "道路", "color": "#3B82F6", "train_index": 0, "trainable": true},
+    {"id": 2, "key": "building", "name_en": "Building", "name_zh": "建筑物", "color": "#E9A23B", "train_index": 1, "trainable": true},
+    {"id": 3, "key": "vegetation", "name_en": "Vegetation", "name_zh": "树木与植被", "color": "#16865D", "train_index": 2, "trainable": true},
+    {"id": 4, "key": "grass", "name_en": "Grass", "name_zh": "草地", "color": "#8BCB77", "train_index": null, "trainable": false, "reason": "The inspected visible heightmap surfaces are classified from the SDF soil/sand versus forest material blend; no visible pixel reaches the forest-texture class in these two sequences."},
+    {"id": 5, "key": "sidewalk", "name_en": "Sidewalk", "name_zh": "人行道", "color": "#A78BFA", "train_index": 4, "trainable": true},
+    {"id": 6, "key": "terrain", "name_en": "Terrain", "name_zh": "裸露地面", "color": "#A48365", "train_index": 3, "trainable": true},
+    {"id": 7, "key": "vehicle", "name_en": "Vehicle", "name_zh": "车辆", "color": "#EF6461", "train_index": 5, "trainable": true},
+    {"id": 8, "key": "other", "name_en": "Other", "name_zh": "其他已观测物体", "color": "#CBD5E1", "train_index": 6, "trainable": true}
+  ],
+  "ignore": {"id": 255, "meaning": "Sky, out-of-scene pixels, and pixels without a reliable visible-surface class; excluded from training and metrics."},
+  "world_mapping": {
+    "road_elements": ["<road>"],
+    "sidewalk_names": ["sidewalk_*"],
+    "building_asset_names": ["house_*", "apartment", "law_office", "thrift_shop", "salon", "fast_food", "post_office", "gas_station", "osrf_first_office"],
+    "vegetation_asset_names": ["oak_tree", "pine_tree"],
+    "vehicle_asset_names": ["pickup", "hatchback*", "suv", "ambulance"],
+    "grass_asset_names": ["city_terrain heightmap pixels whose SDF material blend selects forest.jpg"],
+    "terrain_asset_names": ["city_terrain pixels in the soil/sand material range"],
+    "water_asset_names": ["ocean"],
+    "water_class": "other because the v1 taxonomy has no Water class; this class has no known training examples in the 7m route and should be treated as out-of-route coverage",
+    "city_terrain_heightmap_material_thresholds_world_z_m": {"terrain_soil_sand_below": 2.5, "ignore_blend_transition": [2.5, 7.5], "grass_forest_above": 7.5},
+    "other_default": "All visible modeled objects not assigned to the listed semantic groups."
+  },
+  "segformer_cityscapes_mapping": {
+    "road": [0],
+    "building": [2, 3],
+    "vegetation": [8],
+    "grass": [],
+    "sidewalk": [1],
+    "terrain": [9],
+    "vehicle": [13, 14, 15, 16, 17, 18],
+    "other": [4, 5, 6, 7, 11, 12, 19],
+    "ignore": [10, 255]
+  }
+}

@@ -1,0 +1,1531 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.6">
+  <world name="callis_high_alt_corridor">
+    <gui>
+      <camera name="user_camera">
+        <pose>600.000000000 300.000000000 1400.000000000 0.000000000 1.570796327 1.570796327</pose>
+      </camera>
+    </gui>
+    <scene>
+      <grid>false</grid>
+      <origin_visual>false</origin_visual>
+      <ambient>0.62 0.60 0.54 1.0</ambient>
+      <background>0.67 0.78 0.88 1.0</background>
+      <shadows>true</shadows>
+      <sky>
+        <clouds>
+          <speed>10</speed>
+        </clouds>
+      </sky>
+    </scene>
+    <physics name="px4_lockstep" default="0" type="ode">
+      <gravity>0 0 -9.8066</gravity>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>100</iters>
+          <sor>1.3</sor>
+          <use_dynamic_moi_rescaling>0</use_dynamic_moi_rescaling>
+        </solver>
+        <constraints>
+          <cfm>0</cfm>
+          <erp>0.2</erp>
+          <contact_max_correcting_vel>100</contact_max_correcting_vel>
+          <contact_surface_layer>0.001</contact_surface_layer>
+        </constraints>
+      </ode>
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+      <magnetic_field>6.0e-6 2.3e-5 -4.2e-5</magnetic_field>
+    </physics>
+    <light type="directional" name="sun">
+      <pose>600.000000000 300.000000000 1200.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <cast_shadows>true</cast_shadows>
+      <diffuse>0.92 0.88 0.78 1.0</diffuse>
+      <specular>0.28 0.28 0.28 1.0</specular>
+      <attenuation>
+        <range>5000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.45 0.25 -0.86</direction>
+    </light>
+    <model name="gobi_ground_4000m">
+      <static>true</static>
+      <pose>600.000000000 300.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <link name="ground_link">
+        <collision name="ground_plane_collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>4000.0 4000.0</size>
+            </plane>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>100</mu>
+                <mu2>50</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="gobi_visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>4000.0 4000.0</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.500 0.420 0.260 1.000</ambient>
+            <diffuse>0.680 0.560 0.350 1.000</diffuse>
+            <specular>0.020 0.020 0.015 1.000</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="high_alt_road_network">
+      <static>true</static>
+      <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <link name="road_box_01_south_west">
+        <pose>300.000000000 0.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_box_01_south_west_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_01_south_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_01_south_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_02_south_east">
+        <pose>900.000000000 0.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_box_02_south_east_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_02_south_east_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_02_south_east_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_03_east">
+        <pose>1200.000000000 300.000000000 -0.090000000 0.000000000 0.000000000 1.570796327</pose>
+        <collision name="road_box_03_east_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_03_east_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_03_east_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_04_north_east">
+        <pose>900.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 3.141592654</pose>
+        <collision name="road_box_04_north_east_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_04_north_east_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_04_north_east_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_05_north_west">
+        <pose>550.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 3.141592654</pose>
+        <collision name="road_box_05_north_west_collision">
+          <geometry>
+            <box>
+              <size>100.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_05_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>100.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_05_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>99.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_06_north_west">
+        <pose>487.498231764 600.000000000 0.110976107 0.000000000 -0.016075567 3.141592654</pose>
+        <collision name="road_box_06_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_06_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_06_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>24.983230646 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_07_north_west">
+        <pose>462.495173119 600.000000000 0.861067849 0.000000000 -0.043894835 3.141592654</pose>
+        <collision name="road_box_07_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_07_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_07_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.004103807 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_08_north_west">
+        <pose>437.493411848 600.000000000 2.160197467 0.000000000 -0.059928155 3.141592654</pose>
+        <collision name="road_box_08_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_08_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_08_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024959573 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_09_north_west">
+        <pose>412.493411848 600.000000000 3.660197467 0.000000000 -0.059928155 3.141592654</pose>
+        <collision name="road_box_09_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_09_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_09_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024959573 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_10_north_west">
+        <pose>387.495173119 600.000000000 4.959144060 0.000000000 -0.043894835 3.141592654</pose>
+        <collision name="road_box_10_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_10_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_10_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.004103807 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_11_north_west">
+        <pose>362.498231764 600.000000000 5.709052319 0.000000000 -0.016075567 3.141592654</pose>
+        <collision name="road_box_11_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_11_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_11_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>24.983230646 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_12_north_west">
+        <pose>337.501768236 600.000000000 5.709052319 0.000000000 0.016075567 3.141592654</pose>
+        <collision name="road_box_12_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_12_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_12_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>24.983230646 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_13_north_west">
+        <pose>312.504826881 600.000000000 4.959144060 0.000000000 0.043894835 3.141592654</pose>
+        <collision name="road_box_13_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_13_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_13_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.004103807 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_14_north_west">
+        <pose>287.506588152 600.000000000 3.660197467 0.000000000 0.059928155 3.141592654</pose>
+        <collision name="road_box_14_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_14_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_14_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024959573 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_15_north_west">
+        <pose>262.506588152 600.000000000 2.160197467 0.000000000 0.059928155 3.141592654</pose>
+        <collision name="road_box_15_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_15_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.044959573 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_15_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024959573 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_16_north_west">
+        <pose>237.504826881 600.000000000 0.861067849 0.000000000 0.043894835 3.141592654</pose>
+        <collision name="road_box_16_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_16_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.024103807 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_16_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.004103807 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_17_north_west">
+        <pose>212.501768236 600.000000000 0.110976107 0.000000000 0.016075567 3.141592654</pose>
+        <collision name="road_box_17_north_west_collision">
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_17_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>25.003230646 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_17_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>24.983230646 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_18_north_west">
+        <pose>100.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 3.141592654</pose>
+        <collision name="road_box_18_north_west_collision">
+          <geometry>
+            <box>
+              <size>200.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_18_north_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>200.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_18_north_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>199.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_19_west">
+        <pose>0.000000000 300.000000000 -0.090000000 0.000000000 0.000000000 -1.570796327</pose>
+        <collision name="road_box_19_west_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_19_west_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_19_west_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_box_20_connector">
+        <pose>600.000000000 300.000000000 -0.090000000 0.000000000 0.000000000 1.570796327</pose>
+        <collision name="road_box_20_connector_collision">
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_box_20_connector_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>600.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+        <visual name="road_box_20_connector_white_centerline">
+          <pose>0.000000000 0.000000000 0.122000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>599.980000000 0.180000000 0.012000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.850 0.850 0.820 1.000</ambient>
+            <diffuse>0.960 0.960 0.920 1.000</diffuse>
+            <specular>0.200 0.200 0.200 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_01_junction_sw">
+        <pose>0.000000000 0.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_01_junction_sw_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_01_junction_sw_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_02_junction_south_t">
+        <pose>600.000000000 0.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_02_junction_south_t_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_02_junction_south_t_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_03_junction_se">
+        <pose>1200.000000000 0.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_03_junction_se_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_03_junction_se_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_04_junction_ne">
+        <pose>1200.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_04_junction_ne_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_04_junction_ne_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_05_junction_north_t">
+        <pose>600.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_05_junction_north_t_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_05_junction_north_t_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+      <link name="road_junction_06_junction_nw">
+        <pose>0.000000000 600.000000000 -0.090000000 0.000000000 0.000000000 0.000000000</pose>
+        <collision name="road_junction_06_junction_nw_collision">
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <surface>
+            <friction>
+              <ode>
+                <mu>0.95</mu>
+                <mu2>0.85</mu2>
+              </ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="road_junction_06_junction_nw_asphalt">
+          <pose>0.000000000 0.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+          <geometry>
+            <box>
+              <size>10.000000000 10.000000000 0.220000000</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.055 0.060 0.065 1.000</ambient>
+            <diffuse>0.105 0.115 0.125 1.000</diffuse>
+            <specular>0.045 0.045 0.045 1.000</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <include>
+      <name>scale_rural_house_1</name>
+      <pose>240.000000000 -30.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://house_1</uri>
+    </include>
+    <include>
+      <name>scale_rural_house_2</name>
+      <pose>264.000000000 -30.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>scale_forest_oak_1</name>
+      <pose>950.000000000 630.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>scale_forest_oak_2</name>
+      <pose>962.000000000 630.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>scale_forest_oak_3</name>
+      <pose>974.000000000 630.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>scale_town_pickup</name>
+      <pose>628.000000000 -28.000000000 0.000000000 0.000000000 0.000000000 1.570796327</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>scale_town_suv</name>
+      <pose>628.000000000 -36.000000000 0.000000000 0.000000000 0.000000000 1.570796327</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>scale_town_gas_station</name>
+      <pose>545.000000000 45.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://gas_station</uri>
+    </include>
+    <include>
+      <name>scale_town_apartment</name>
+      <pose>575.000000000 45.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://apartment</uri>
+    </include>
+    <include>
+      <name>scale_north_house_3</name>
+      <pose>540.000000000 560.000000000 0.000000000 0.000000000 0.000000000 3.141592654</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>scale_north_house_1</name>
+      <pose>555.000000000 560.000000000 0.000000000 0.000000000 0.000000000 3.141592654</pose>
+      <uri>model://house_1</uri>
+    </include>
+    <include>
+      <name>scale_north_house_2</name>
+      <pose>570.000000000 560.000000000 0.000000000 0.000000000 0.000000000 3.141592654</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>scale_east_pine_1</name>
+      <pose>1235.000000000 470.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>scale_east_pine_2</name>
+      <pose>1235.000000000 490.000000000 0.000000000 0.000000000 0.000000000 0.000000000</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_1_003</name>
+      <pose>291.943230000 17.281832000 0.000000000 0.000000000 0.000000000 3.105843040</pose>
+      <uri>model://house_1</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_2_003</name>
+      <pose>188.580511000 -15.060545000 0.000000000 0.000000000 0.000000000 0.034914125</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_3_002</name>
+      <pose>200.110324000 40.172950000 0.000000000 0.000000000 0.000000000 3.104415203</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_1_004</name>
+      <pose>97.463424000 30.824520000 0.000000000 0.000000000 0.000000000 1.543428517</pose>
+      <uri>model://house_1</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_2_004</name>
+      <pose>146.034744000 46.651910000 0.000000000 0.000000000 0.000000000 3.121940525</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_3_003</name>
+      <pose>446.778700000 39.978490000 0.000000000 0.000000000 0.000000000 4.715702732</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_1_005</name>
+      <pose>177.917812000 50.479726000 0.000000000 0.000000000 0.000000000 0.004320388</pose>
+      <uri>model://house_1</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_house_3_004</name>
+      <pose>227.889957000 -22.280947000 0.000000000 0.000000000 0.000000000 0.029451611</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_pickup_002</name>
+      <pose>99.686665000 -43.102877000 0.000000000 0.000000000 0.000000000 3.138389241</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_pickup_003</name>
+      <pose>170.032189000 39.312061000 0.000000000 0.000000000 0.000000000 -0.060793221</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_004</name>
+      <pose>-23.027216000 255.788417000 0.000000000 0.000000000 0.000000000 5.183520401</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_005</name>
+      <pose>121.008365000 -24.708469000 0.000000000 0.000000000 0.000000000 2.714353244</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_006</name>
+      <pose>-42.830856000 262.936762000 0.000000000 0.000000000 0.000000000 3.087241879</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_007</name>
+      <pose>42.408950000 229.867186000 0.000000000 0.000000000 0.000000000 4.011214560</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_008</name>
+      <pose>50.633409000 154.907750000 0.000000000 0.000000000 0.000000000 4.223465446</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_rural_residential_oak_tree_009</name>
+      <pose>27.903043000 186.514302000 0.000000000 0.000000000 0.000000000 3.550974570</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_010</name>
+      <pose>741.898239000 551.894416000 0.000000000 0.000000000 0.000000000 2.167115851</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_011</name>
+      <pose>1170.945005000 431.076079000 0.000000000 0.000000000 0.000000000 1.950973875</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_012</name>
+      <pose>760.869615000 560.537824000 0.000000000 0.000000000 0.000000000 1.200152395</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_013</name>
+      <pose>1217.480936000 536.183778000 0.000000000 0.000000000 0.000000000 0.408128229</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_014</name>
+      <pose>791.253711000 545.371055000 0.000000000 0.000000000 0.000000000 0.256111953</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_015</name>
+      <pose>790.913732000 632.236819000 0.000000000 0.000000000 0.000000000 4.427864516</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_016</name>
+      <pose>927.770442000 545.295098000 0.000000000 0.000000000 0.000000000 3.407557357</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_017</name>
+      <pose>1246.366914000 518.391287000 0.000000000 0.000000000 0.000000000 2.098525808</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_018</name>
+      <pose>956.905742000 547.663331000 0.000000000 0.000000000 0.000000000 2.680648057</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_019</name>
+      <pose>1131.956553000 647.922998000 0.000000000 0.000000000 0.000000000 5.836962946</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_oak_tree_020</name>
+      <pose>782.584653000 578.309454000 0.000000000 0.000000000 0.000000000 1.208217142</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_003</name>
+      <pose>709.531320000 552.406826000 0.000000000 0.000000000 0.000000000 0.279001370</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_004</name>
+      <pose>875.347396000 640.802154000 0.000000000 0.000000000 0.000000000 1.721737357</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_005</name>
+      <pose>1246.433190000 558.747633000 0.000000000 0.000000000 0.000000000 3.044698920</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_006</name>
+      <pose>1178.992232000 521.953695000 0.000000000 0.000000000 0.000000000 6.162450132</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_007</name>
+      <pose>822.438093000 564.629998000 0.000000000 0.000000000 0.000000000 3.991819274</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_008</name>
+      <pose>1174.167843000 391.278290000 0.000000000 0.000000000 0.000000000 5.028963066</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_009</name>
+      <pose>1174.262156000 553.509089000 0.000000000 0.000000000 0.000000000 1.413510553</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_010</name>
+      <pose>1179.899294000 361.634969000 0.000000000 0.000000000 0.000000000 2.834642645</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_011</name>
+      <pose>915.499373000 552.785199000 0.000000000 0.000000000 0.000000000 5.118388379</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_forest_pine_tree_012</name>
+      <pose>1215.497583000 397.500822000 0.000000000 0.000000000 0.000000000 0.351178414</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_oak_tree_021</name>
+      <pose>1178.813078000 102.134523000 0.000000000 0.000000000 0.000000000 1.896048870</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_oak_tree_022</name>
+      <pose>1236.128076000 129.763246000 0.000000000 0.000000000 0.000000000 2.129104326</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_oak_tree_023</name>
+      <pose>982.085989000 -51.945930000 0.000000000 0.000000000 0.000000000 1.505758465</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_oak_tree_024</name>
+      <pose>917.418259000 -40.305406000 0.000000000 0.000000000 0.000000000 1.959778433</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_oak_tree_025</name>
+      <pose>897.592250000 -19.514357000 0.000000000 0.000000000 0.000000000 1.939263310</pose>
+      <uri>model://oak_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_pine_tree_013</name>
+      <pose>1158.618294000 167.462199000 0.000000000 0.000000000 0.000000000 3.587627479</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_pine_tree_014</name>
+      <pose>1002.633358000 42.917600000 0.000000000 0.000000000 0.000000000 0.124092735</pose>
+      <uri>model://pine_tree</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_pickup_004</name>
+      <pose>1221.855121000 149.113679000 0.000000000 0.000000000 0.000000000 4.656287955</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_pickup_005</name>
+      <pose>950.668110000 -47.955061000 0.000000000 0.000000000 0.000000000 0.016456360</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_suv_002</name>
+      <pose>1020.859051000 27.556444000 0.000000000 0.000000000 0.000000000 3.174407671</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_suv_003</name>
+      <pose>835.968744000 53.848564000 0.000000000 0.000000000 0.000000000 3.132283521</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>env_open_gobi_suv_004</name>
+      <pose>1171.949719000 167.733315000 0.000000000 0.000000000 0.000000000 1.610292290</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_apartment_002</name>
+      <pose>558.565788000 82.778706000 0.000000000 0.000000000 0.000000000 1.530165620</pose>
+      <uri>model://apartment</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_gas_station_002</name>
+      <pose>624.999633000 47.929797000 0.000000000 0.000000000 0.000000000 0.036440607</pose>
+      <uri>model://gas_station</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_house_2_005</name>
+      <pose>572.889390000 22.771898000 0.000000000 0.000000000 0.000000000 3.098511016</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_house_2_006</name>
+      <pose>557.293326000 99.167012000 0.000000000 0.000000000 0.000000000 4.708071699</pose>
+      <uri>model://house_2</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_house_3_005</name>
+      <pose>650.735782000 538.506599000 0.000000000 0.000000000 0.000000000 -0.019470719</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_house_3_006</name>
+      <pose>677.447012000 563.105589000 0.000000000 0.000000000 0.000000000 0.032998853</pose>
+      <uri>model://house_3</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_pickup_006</name>
+      <pose>633.736535000 528.719098000 0.000000000 0.000000000 0.000000000 1.547260213</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_pickup_007</name>
+      <pose>549.054937000 27.305935000 0.000000000 0.000000000 0.000000000 1.626945436</pose>
+      <uri>model://pickup</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_suv_005</name>
+      <pose>645.023318000 562.893570000 0.000000000 0.000000000 0.000000000 6.323696022</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_suv_006</name>
+      <pose>614.975053000 -38.437721000 0.000000000 0.000000000 0.000000000 3.106037382</pose>
+      <uri>model://suv</uri>
+    </include>
+    <include>
+      <name>env_town_intersection_suv_007</name>
+      <pose>652.071271000 566.429936000 0.000000000 0.000000000 0.000000000 1.552980931</pose>
+      <uri>model://suv</uri>
+    </include>
+  </world>
+</sdf>

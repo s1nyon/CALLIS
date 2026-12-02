@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>callis_aerial_georef</name>
+  <version>0.1.0</version>
+  <description>Callis v2.0 Stage H1 high-altitude GNSS/RTK + IMU georeferencing and multi-scheme localization/mapping benchmark package.</description>
+  <maintainer email="callis@example.com">Callis Team</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>callis_sim</exec_depend>
+</package>

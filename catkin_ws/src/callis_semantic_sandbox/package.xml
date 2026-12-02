@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>callis_semantic_sandbox</name>
+  <version>0.1.0</version>
+  <description>3D semantic sandbox query and local multi-view renderer for Callis VLM active reconnaissance.</description>
+  <maintainer email="callis@example.com">Callis</maintainer>
+  <license>BSD</license>
+  <buildtool_depend>catkin</buildtool_depend>
+</package>

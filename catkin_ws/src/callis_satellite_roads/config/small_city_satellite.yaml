@@ -1,0 +1,33 @@
+# Default satellite imagery & road extraction configuration for Callis Small City (V1-01)
+scene:
+  name: callis_small_city
+  world_path: catkin_ws/src/callis_sim/worlds/callis_small_city.world
+  # Gazebo quasi-orthographic top-down camera covering the entire road grid
+  capture:
+    center_x_m: 36.0
+    center_y_m: 0.0
+    altitude_m: 450.0
+    ground_width_m: 256.0
+    ground_height_m: 256.0
+    image_width_px: 1024
+    image_height_px: 1024
+
+sam_road:
+  repo_dir: third_party/sam_road
+  config_path: third_party/sam_road/config/toponet_vitb_512_cityscale.yaml
+  checkpoint_path: artifacts/models/satellite_roads/cityscale_vitb_512_e10.ckpt
+  checkpoint_sha256: "f1369a067d3cf3126324457fb80e499a74ea126dc23df94eef502e7c1fe51445"
+  device: cuda
+  # Empirically calibrated for Gazebo small-city top-down imagery
+  target_gsd_m: 0.5
+  patch_size: 512
+  road_threshold: 0.15
+  itsc_threshold: 0.15
+  topo_threshold: 0.35
+
+graph_postprocess:
+  min_component_length_m: 15.0
+  simplify_tolerance_m: 1.0
+  merge_node_radius_m: 4.0
+  bridge_gap_max_m: 12.0
+  default_road_width_m: 8.0

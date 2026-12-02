@@ -1,0 +1,68 @@
+# Runtime interfaces for the standalone RViz replay helper.
+frame_id: callis_map
+odometry_topic: /Odometry
+event_topic: /callis/mapping/events
+truth_topic: /gazebo/link_states
+static_tf_topic: /tf_static
+registered_cloud_topic: /cloud_registered
+geometry_map_topic: /callis/visualization/geometry_map
+semantic_map_topic: /callis/visualization/semantic_map
+path_topic: /callis/visualization/estimated_path
+current_pose_topic: /callis/visualization/current_pose
+start_marker_topic: /callis/visualization/start_marker
+route_start_event: LEG_1_START
+route_end_event: LEG_4_END
+anchor_event: LEG_1_START
+max_odometry_interpolation_gap_s: 0.22
+max_truth_interpolation_gap_s: 0.10
+live_voxel_size_m: 0.05
+live_publish_rate_hz: 4.0
+semantic_label_field: label
+unmapped_semantic_label_id: 0
+semantic_labels:
+  "0": {name: unknown, rgb: [152, 162, 173]} # #98A2AD
+  "1": {name: road, rgb: [79, 173, 131]}     # #4FAD83
+  "2": {name: non_road, rgb: [102, 113, 125]} # #66717D
+semantic_schemes:
+  legacy_binary:
+    "0": {name: unknown, rgb: [152, 162, 173]}
+    "1": {name: road, rgb: [79, 173, 131]}
+    "2": {name: non_road, rgb: [102, 113, 125]}
+  callis_semantic_classes_v1:
+    "0": {name: Unknown, rgb: [100, 116, 139]}
+    "1": {name: Road, rgb: [59, 130, 246]}
+    "2": {name: Building, rgb: [233, 162, 59]}
+    "3": {name: Vegetation, rgb: [22, 134, 93]}
+    "4": {name: Grass-unsupported, rgb: [139, 203, 119]}
+    "5": {name: Sidewalk, rgb: [167, 139, 250]}
+    "6": {name: Terrain, rgb: [164, 131, 101]}
+    "7": {name: Vehicle, rgb: [239, 100, 97]}
+    "8": {name: Other, rgb: [203, 213, 225]}
+    "255": {name: Ignore, rgb: [65, 72, 82]}
+palette:
+  path: [50, 155, 255]          # #329BFF
+  current_pose: [228, 233, 239] # #E4E9EF
+  start_marker: [77, 204, 235]  # #4DCCEB
+
+# Offline 3D renderers (visualization/scripts/render_*.py) read this block.
+# rviz_map_server.py ignores it; keep the RViz keys above unchanged.
+render:
+  class_config: catkin_ws/src/callis_road_segmentation/config/semantic_classes_v1.json
+  background: "#171d24"
+  foreground: "#e6edf3"
+  trajectory_color: "#f2f4f8"
+  trajectory_colors: ["#f2f4f8", "#329BFF", "#4DCCEB", "#F4A261", "#A78BFA"]
+  truth_color: "#E9C46A"
+  dpi: 190
+  seed: 42
+  sample_limit_3d: 120000
+  sample_limit_topdown: 0
+  z_range: [-0.5, 33.0]
+  camera_presets:
+    oblique: {elev: 28, azim: -58}
+    corridor: {elev: 31, azim: -60}
+    topdown: {elev: 90, azim: -90}
+  figure:
+    oblique: [13, 9]
+    topdown: [15, 9]
+    comparison: [16, 12]

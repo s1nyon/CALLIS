@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "platform": {
+    "name": "callis_m400",
+    "reference_hardware": "DJI Matrice 400 + 3.3.3.2 Aerial Survey Payload + Manifold 3 + UHX-M",
+    "unfolded_dimensions_m": [0.980, 0.760, 0.480],
+    "rotor_xy_m": 0.350,
+    "rotor_z_m": 0.045,
+    "rotor_radius_m": 0.250,
+    "airframe_mass_kg": 9.70,
+    "payload_ballast_and_avionics_kg": 1.80,
+    "manifold3_mass_kg": 0.12,
+    "uhx_radio_and_antennas_mass_kg": 0.22,
+    "nominal_cruise_alt_agl_m": 105.0,
+    "nominal_cruise_speed_mps": 12.0,
+    "max_horizontal_speed_mps": 25.0
+  },
+  "lidar": {
+    "xyz": [0.02, 0.0, -0.18],
+    "rpy": [0.0, 1.5707963267948966, 0.0],
+    "mass_kg": 0.91,
+    "range_min_m": 1.0,
+    "range_max_m": 260.0,
+    "range_noise_stddev_m": 0.02,
+    "hfov_deg": 70.4,
+    "update_rate_hz": 10.0,
+    "points_per_scan": 6000,
+    "multi_return_en": true,
+    "default_installation": "nadir_repetitive",
+    "installations": {
+      "nadir_repetitive": {
+        "rpy": [0.0, 1.5707963267948966, 0.0],
+        "pattern_csv": "aerial_l2_repetitive.csv",
+        "vfov_deg": 3.0,
+        "description": "Nadir 70.4 deg x 3.0 deg repetitive line-scan pattern (Zenmuse L2 survey standard)."
+      },
+      "nadir_nonrepetitive": {
+        "rpy": [0.0, 1.5707963267948966, 0.0],
+        "pattern_csv": "aerial_l2_nonrepetitive.csv",
+        "vfov_deg": 75.0,
+        "description": "Nadir 70.4 deg x 75.0 deg non-repetitive rosette pattern (Zenmuse L2 / Avia area mode)."
+      }
+    }
+  },
+  "rgb": {
+    "xyz": [0.055, 0.0, -0.18],
+    "rpy": [0.0, 1.5707963267948966, 0.0],
+    "optical_quaternion_xyzw": [-0.5, 0.5, -0.5, 0.5],
+    "mass_kg": 0.05,
+    "clip_near_m": 0.5,
+    "clip_far_m": 500.0,
+    "update_rate_hz": 10.0,
+    "default_installation": "nadir_1024",
+    "installations": {
+      "nadir_1024": {
+        "rpy": [0.0, 1.5707963267948966, 0.0],
+        "width": 1024,
+        "height": 1024,
+        "horizontal_fov_rad": 1.2304571226560024,
+        "hfov_deg": 70.5,
+        "description": "3.3.3.2 compliant 1024x1024 @ 10 Hz nadir RGB, 70.5 deg HFOV (GSD=0.144m < 0.15m @ 105m AGL)."
+      },
+      "nadir_highres_4_3": {
+        "rpy": [0.0, 1.5707963267948966, 0.0],
+        "width": 1440,
+        "height": 1080,
+        "horizontal_fov_rad": 1.2566370614359172,
+        "hfov_deg": 72.0,
+        "description": "High-resolution 4:3 comparison mode (1440x1080 @ 10 Hz, 72 deg HFOV, GSD=0.101m @ 100m AGL)."
+      }
+    }
+  },
+  "imu": {
+    "xyz": [0.02, 0.0, -0.18],
+    "rpy": [0.0, 0.0, 0.0],
+    "update_rate_hz": 250.0,
+    "gyro_bias_limit_deg_s": 1.0,
+    "accel_bias_limit_mg": 20.0,
+    "gaussian_noise": 0.0005,
+    "topic": "/uav/payload/imu",
+    "frame_id": "uav/payload_imu_link"
+  },
+  "gnss": {
+    "primary_antenna_base_xyz": [-0.18, 0.14, 0.15],
+    "secondary_antenna_base_xyz": [-0.18, -0.14, 0.15],
+    "baseline_m": 0.28,
+    "default_profile": "rtk_fix",
+    "origin_lla": [34.265, 108.954, 410.0],
+    "rate_hz": 10.0
+  }
+}

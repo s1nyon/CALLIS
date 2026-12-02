@@ -1,0 +1,38 @@
+name: callis
+
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: callis:ros-noetic
+    working_dir: /workspace
+    command: bash
+    stdin_open: true
+    tty: true
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+      ROS_HOME: /tmp/ros-home
+      ROS_LOG_DIR: /tmp/ros-home/log
+      DISPLAY: "${DISPLAY}"
+      XAUTHORITY: /tmp/.Xauthority
+      QT_X11_NO_MITSHM: "1"
+      NVIDIA_DRIVER_CAPABILITIES: "all"
+    volumes:
+      - ..:/workspace
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - "${XAUTHORITY}:/tmp/.Xauthority:ro"
+      - type: bind
+        source: ../third_party/PX4-Autopilot-v1.14.4
+        target: /workspace/px4
+        bind:
+          create_host_path: false
+      - ../maps/.gazebo_cache:/tmp/.gazebo
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

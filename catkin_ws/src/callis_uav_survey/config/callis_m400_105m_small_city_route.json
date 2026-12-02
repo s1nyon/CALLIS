@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "route_name": "callis_m400_105m_small_city_route",
+  "description": "Stage H2 M400 105 m AGL gentle 5.0 m/s 3-strip full-city semantic survey over callis_small_city.world (spawn at world (60, 0, 0.33) to avoid coplanar ground_plane at origin; waypoints in MAVROS local ENU relative to spawn).",
+  "world": "/workspace/catkin_ws/src/callis_sim/worlds/callis_small_city.world",
+  "coordinate_frame": "MAVROS_LOCAL_ENU",
+  "spawn_world_xyz_m": [60.0, 0.0, 0.33],
+  "cruise_alt_agl_m": 105.0,
+  "cruise_speed_mps": 5.0,
+  "waypoints": [
+    {"x_m": 0.0, "y_m": 0.0, "z_m": 105.0},
+    {"x_m": -90.0, "y_m": -5.0, "z_m": 105.0},
+    {"x_m": 120.0, "y_m": -5.0, "z_m": 105.0},
+    {"x_m": 120.0, "y_m": 20.0, "z_m": 105.0},
+    {"x_m": -90.0, "y_m": 20.0, "z_m": 105.0},
+    {"x_m": -90.0, "y_m": -30.0, "z_m": 105.0},
+    {"x_m": 120.0, "y_m": -30.0, "z_m": 105.0}
+  ]
+}

@@ -1,0 +1,623 @@
+#!/usr/bin/env python3
+"""Host-only tests for the live incremental semantic fusion engine.
+
+Run from the repository root::
+
+    PYTHONPATH="$HOME/.local/share/callis/road-python-cu121" \
+    python3 -m unittest discover \
+      -s catkin_ws/src/callis_semantic_fusion_3d/scripts -p 'test_*.py'
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+
+import numpy as np
+
+SCRIPTS = Path(__file__).resolve().parent
+REPO = SCRIPTS.parents[3]
+sys.path.insert(0, str(SCRIPTS))
+os.environ.setdefault("MPLCONFIGDIR", tempfile.mkdtemp(prefix="callis-mpl-"))
+
+import fuse_semantic_classes as offline_fusion
+import live_semantic_fusion as live
+
+
+SENSOR_FRAMES = REPO / "catkin_ws/src/callis_sim/config/sensor_frames.json"
+CLASS_CONFIG = (REPO / "catkin_ws/src/callis_road_segmentation/config"
+                / "semantic_classes_v1.json")
+K_100 = np.asarray([[100.0, 0.0, 50.0],
+                    [0.0, 100.0, 50.0],
+                    [0.0, 0.0, 1.0]], dtype=np.float64)
+
+
+def make_engine(**overrides):
+    values = dict(
+        t_lidar_camera=np.eye(4, dtype=np.float64),
+        class_config=CLASS_CONFIG,
+        voxel_m=0.10,
+        min_confidence=0.0,
+        min_views=1,
+        single_view_min_confidence=0.0,
+        z_buffer_tolerance_m=0.25,
+    )
+    values.update(overrides)
+    return live.LiveSemanticMapEngine(**values)
+
+
+def semantic_frame(class_id, confidence_u8, shape=(100, 100), pixel=(50, 50)):
+    class_ids = np.zeros(shape, dtype=np.uint8)
+    confidence = np.zeros(shape, dtype=np.uint8)
+    class_ids[pixel[0], pixel[1]] = np.uint8(class_id)
+    confidence[pixel[0], pixel[1]] = np.uint8(confidence_u8)
+    return class_ids, confidence
+
+
+def _reference_tf_rpy(xyz, rpy):
+    roll, pitch, yaw = (float(value) for value in rpy)
+    cr, sr = math.cos(roll), math.sin(roll)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    rotation = np.asarray([
+        [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+        [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+        [-sp, cp * sr, cp * cr],
+    ], dtype=np.float64)
+    matrix = np.eye(4, dtype=np.float64)
+    matrix[:3, :3] = rotation
+    matrix[:3, 3] = np.asarray(xyz, dtype=np.float64)
+    return matrix
+
+
+def _reference_tf_quat(xyz, quaternion_xyzw):
+    x, y, z, w = (float(value) for value in quaternion_xyzw)
+    norm = math.sqrt(x * x + y * y + z * z + w * w)
+    x, y, z, w = x / norm, y / norm, z / norm, w / norm
+    rotation = np.asarray([
+        [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w),
+         2.0 * (x * z + y * w)],
+        [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z),
+         2.0 * (y * z - x * w)],
+        [2.0 * (x * z - y * w), 2.0 * (y * z + x * w),
+         1.0 - 2.0 * (x * x + y * y)],
+    ], dtype=np.float64)
+    matrix = np.eye(4, dtype=np.float64)
+    matrix[:3, :3] = rotation
+    matrix[:3, 3] = np.asarray(xyz, dtype=np.float64)
+    return matrix
+
+
+def reference_lidar_camera():
+    frames = json.loads(SENSOR_FRAMES.read_text(encoding="utf-8"))
+    lidar = {**frames["lidar"],
+             **frames["lidar"]["installations"]["upright_tilted"]}
+    rgb = {**frames["rgb"],
+           **frames["rgb"]["installations"]["forward_down_30"]}
+    t_base_lidar = _reference_tf_rpy(lidar["xyz"], lidar["rpy"])
+    t_base_camera = (_reference_tf_rpy(rgb["xyz"], rgb["rpy"])
+                     @ _reference_tf_quat((0.0, 0.0, 0.0),
+                                          rgb["optical_quaternion_xyzw"]))
+    return t_base_lidar, t_base_camera
+
+
+class ExtrinsicsTests(unittest.TestCase):
+    def test_t_lidar_camera_matches_offline_fusion_convention(self):
+        t_base_lidar, t_base_camera = reference_lidar_camera()
+        expected = offline_fusion.lidar_camera_transform(
+            t_base_lidar, t_base_camera)
+        actual = live.load_t_lidar_camera(
+            SENSOR_FRAMES, lidar_install="upright_tilted",
+            rgb_install="forward_down_30")
+        np.testing.assert_allclose(actual, expected, rtol=0.0, atol=1e-9)
+        self.assertEqual(actual.shape, (4, 4))
+        np.testing.assert_allclose(actual[3], [0.0, 0.0, 0.0, 1.0],
+                                   rtol=0.0, atol=0.0)
+
+    def test_parser_keeps_documented_defaults(self):
+        args = live.build_parser().parse_args([])
+        self.assertEqual(args.lidar_install, "upright_tilted")
+        self.assertEqual(args.rgb_install, "forward_down_30")
+        self.assertEqual(args.map_frame, "callis_map")
+        self.assertTrue(args.publish_level_tf)
+        self.assertAlmostEqual(args.voxel_m, 0.10)
+        self.assertAlmostEqual(args.camera_max_depth_m, 30.0)
+        self.assertAlmostEqual(args.z_buffer_tolerance_m, 0.25)
+        self.assertEqual(args.min_views, 2)
+        self.assertAlmostEqual(args.min_confidence, 0.35)
+        self.assertAlmostEqual(args.single_view_min_confidence, 0.75)
+        self.assertAlmostEqual(args.max_gap_ms, 220.0)
+        self.assertAlmostEqual(args.fusion_rate_hz, 2.5)
+        self.assertAlmostEqual(args.publish_rate_hz, 1.5)
+
+    def test_level_tf_flags_toggle(self):
+        parser = live.build_parser()
+        self.assertFalse(parser.parse_args(["--no-publish-level-tf"]).publish_level_tf)
+        self.assertTrue(parser.parse_args(["--publish-level-tf"]).publish_level_tf)
+        args = parser.parse_args(["--map-frame", "level_map"])
+        self.assertEqual(args.map_frame, "level_map")
+
+    def test_base_lidar_transform_levels_20deg_tilted_ground(self):
+        t_base_lidar = live.load_base_lidar_transform(
+            SENSOR_FRAMES, "upright_tilted")
+        self.assertEqual(t_base_lidar.shape, (4, 4))
+        np.testing.assert_allclose(t_base_lidar[3], [0.0, 0.0, 0.0, 1.0],
+                                   rtol=0.0, atol=0.0)
+        expected = _reference_tf_rpy(
+            [0.0002, -0.0017, 0.085], [0.0, math.radians(20.0), 0.0])
+        np.testing.assert_allclose(t_base_lidar, expected, rtol=0.0, atol=1e-9)
+
+        # The tilted ground normal (cos20, 0, sin20) becomes level along +X.
+        tilted_ground = np.asarray(
+            [math.cos(math.radians(20.0)), 0.0, math.sin(math.radians(20.0))])
+        levelled = t_base_lidar[:3, :3] @ tilted_ground
+        self.assertAlmostEqual(float(levelled[2]), 0.0, places=9)
+        np.testing.assert_allclose(levelled, [1.0, 0.0, 0.0], atol=1e-9)
+
+        # The TF quaternion must reproduce R_base_lidar exactly.
+        quaternion = live._quaternion_from_matrix(t_base_lidar)
+        self.assertAlmostEqual(float(quaternion[1]), math.sin(math.radians(10.0)))
+        self.assertAlmostEqual(float(quaternion[3]), math.cos(math.radians(10.0)))
+        self.assertAlmostEqual(float(quaternion[0]), 0.0, places=12)
+        self.assertAlmostEqual(float(quaternion[2]), 0.0, places=12)
+        np.testing.assert_allclose(
+            live._quaternion_matrix(quaternion), t_base_lidar[:3, :3],
+            rtol=0.0, atol=1e-9)
+
+    def test_base_lidar_transform_original_install_is_identity_rotation(self):
+        t_base_lidar = live.load_base_lidar_transform(SENSOR_FRAMES, "original")
+        np.testing.assert_allclose(t_base_lidar[:3, :3], np.eye(3),
+                                   rtol=0.0, atol=1e-12)
+        np.testing.assert_allclose(t_base_lidar[:3, 3],
+                                   [0.0002, -0.0017, 0.085], atol=1e-12)
+
+
+class ScanInsertionTests(unittest.TestCase):
+    def test_incremental_merge_uses_running_centroid_and_counts(self):
+        engine = make_engine()
+        added = engine.add_scan(np.asarray([
+            [0.01, 0.0, 0.0],
+            [0.02, 0.0, 0.0],
+            [0.15, 0.0, 0.0],
+        ]))
+        self.assertEqual(added, 2)
+        self.assertEqual(engine.voxel_count, 2)
+        order = np.argsort(engine.xyz[:, 0])
+        self.assertEqual(engine.point_counts[order].tolist(), [2, 1])
+        self.assertAlmostEqual(float(engine.xyz[order[0], 0]), 0.015)
+
+        added = engine.add_scan(np.asarray([
+            [0.01, 0.0, 0.0],
+            [0.03, 0.0, 0.0],
+        ]))
+        self.assertEqual(added, 0)
+        order = np.argsort(engine.xyz[:, 0])
+        self.assertEqual(engine.point_counts[order].tolist(), [4, 1])
+        self.assertAlmostEqual(float(engine.xyz[order[0], 0]), 0.0175)
+
+    def test_1000_point_scan_is_under_two_milliseconds(self):
+        engine = make_engine()
+        random = np.random.default_rng(7)
+        points = random.uniform([-20.0, -20.0, -6.0],
+                                [20.0, 20.0, 14.0], (1000, 3))
+        engine.add_scan(points)
+        timings = []
+        for index in range(4):
+            scan = points + np.asarray([index * 40.0, 0.0, 0.0])
+            started = time.perf_counter()
+            engine.add_scan(scan)
+            timings.append((time.perf_counter() - started) * 1000.0)
+        self.assertLess(min(timings), 2.0)
+
+
+class OdomInterpolationTests(unittest.TestCase):
+    def test_exact_slerp_and_linear_position(self):
+        engine = make_engine(max_gap_ms=2000.0)
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_odom(1_000_000_000, [1.0, 0.0, 0.0],
+                        [0.0, 0.0, math.sin(math.pi / 4.0),
+                         math.cos(math.pi / 4.0)])
+        pose = engine.interpolate_odom(500_000_000)
+        self.assertIsNotNone(pose)
+        np.testing.assert_allclose(pose[:3, 3], [0.5, 0.0, 0.0], atol=1e-12)
+        np.testing.assert_allclose(
+            pose[:3, :3],
+            np.asarray([[math.cos(math.pi / 4.0), -math.sin(math.pi / 4.0), 0.0],
+                        [math.sin(math.pi / 4.0), math.cos(math.pi / 4.0), 0.0],
+                        [0.0, 0.0, 1.0]]),
+            atol=1e-9)
+
+    def test_max_gap_rejects_unbracketed_pose(self):
+        engine = make_engine(max_gap_ms=220.0)
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_odom(1_000_000_000, [1.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        self.assertIsNone(engine.interpolate_odom(500_000_000))
+        self.assertIsNone(engine.interpolate_odom(1_300_000_000))
+        self.assertIsNotNone(engine.interpolate_odom(1_100_000_000))
+
+    def test_bounded_odometry_buffer_keeps_newest(self):
+        engine = make_engine(max_odoms=4, max_gap_ms=10_000.0)
+        for stamp in range(6):
+            engine.add_odom(stamp * 1_000_000_000,
+                            [float(stamp), 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        self.assertEqual(engine.odom_count, 4)
+        pose = engine.interpolate_odom(2_000_000_000)
+        self.assertIsNotNone(pose)
+        self.assertAlmostEqual(float(pose[0, 3]), 2.0)
+        pose = engine.interpolate_odom(5_000_000_000)
+        self.assertIsNotNone(pose)
+        self.assertAlmostEqual(float(pose[0, 3]), 5.0)
+
+
+class ProjectionTests(unittest.TestCase):
+    def _fuse(self, engine, stamp_ns=0):
+        class_ids = np.ones((100, 100), dtype=np.uint8)
+        confidence = np.full((100, 100), 255, dtype=np.uint8)
+        return engine.fuse_semantic_frame(stamp_ns, class_ids, confidence, K_100)
+
+    def test_local_frustum_prefilter_and_image_bounds(self):
+        engine = make_engine()
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([
+            [0.0, 0.0, 5.0],
+            [0.0, 0.0, 31.0],
+            [100.0, 0.0, 5.0],
+        ]))
+        result = self._fuse(engine)
+        self.assertEqual(result["candidate_voxels"], 1)
+        self.assertEqual(result["voted_voxels"], 1)
+        observations = dict(zip(
+            (tuple(np.round(row, 3)) for row in engine.xyz), engine.observations))
+        self.assertEqual(observations[(0.0, 0.0, 5.0)], 1)
+        self.assertEqual(observations[(0.0, 0.0, 31.0)], 0)
+        self.assertEqual(observations[(100.0, 0.0, 5.0)], 0)
+
+    def test_z_buffer_tolerance_rejects_occluded_surface(self):
+        engine = make_engine(voxel_m=0.01, z_buffer_tolerance_m=0.25)
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([
+            [0.0, 0.0, 5.00],
+            [0.0, 0.0, 5.20],
+            [0.0, 0.0, 5.26],
+        ]))
+        self._fuse(engine)
+        order = np.argsort(engine.xyz[:, 2])
+        self.assertEqual(engine.observations[order].tolist(), [1, 1, 0])
+
+        strict = make_engine(voxel_m=0.01, z_buffer_tolerance_m=0.0)
+        strict.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        strict.add_scan(np.asarray([
+            [0.0, 0.0, 5.00],
+            [0.0, 0.0, 5.20],
+            [0.0, 0.0, 5.26],
+        ]))
+        self._fuse(strict)
+        order = np.argsort(strict.xyz[:, 2])
+        self.assertEqual(strict.observations[order].tolist(), [1, 0, 0])
+
+
+class SemanticGateTests(unittest.TestCase):
+    def _engine(self):
+        engine = make_engine(min_views=2, single_view_min_confidence=0.75)
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([[0.0, 0.0, 5.0]]))
+        return engine
+
+    def test_single_view_confidence_gate(self):
+        low = self._engine()
+        low.fuse_semantic_frame(0, *semantic_frame(1, 153), K_100)
+        self.assertEqual(low.labels.tolist(), [0])
+        self.assertEqual(low.observations.tolist(), [1])
+
+        high = self._engine()
+        high.fuse_semantic_frame(0, *semantic_frame(1, 230), K_100)
+        self.assertEqual(high.labels.tolist(), [1])
+        self.assertGreaterEqual(float(high.confidence[0]), 0.75)
+
+    def test_multi_view_accumulation_accepts_second_observation(self):
+        engine = self._engine()
+        engine.fuse_semantic_frame(0, *semantic_frame(1, 153), K_100)
+        self.assertEqual(engine.labels.tolist(), [0])
+        engine.fuse_semantic_frame(1, *semantic_frame(1, 153), K_100)
+        self.assertEqual(engine.labels.tolist(), [1])
+        self.assertEqual(engine.observations.tolist(), [2])
+        self.assertEqual(engine.class_votes[0, 0], 2)
+
+    def test_conflicting_views_remain_unknown_instead_of_inventing_a_label(self):
+        engine = self._engine()
+        engine.fuse_semantic_frame(0, *semantic_frame(1, 230), K_100)
+        engine.fuse_semantic_frame(1, *semantic_frame(2, 230), K_100)
+        self.assertEqual(engine.labels.tolist(), [0])
+        self.assertEqual(engine.observations.tolist(), [2])
+
+    def test_unknown_grass_and_ignore_ids_never_vote(self):
+        engine = make_engine()
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([[0.0, 0.0, 5.0]]))
+        for class_id in (0, 4, 255):
+            engine.fuse_semantic_frame(
+                class_id, *semantic_frame(class_id, 255), K_100)
+        self.assertEqual(engine.observations.tolist(), [0])
+        self.assertEqual(engine.labels.tolist(), [0])
+        engine.fuse_semantic_frame(0, *semantic_frame(2, 255), K_100)
+        self.assertEqual(engine.observations.tolist(), [1])
+        self.assertEqual(engine.labels.tolist(), [2])
+
+
+class RosAdapterTests(unittest.TestCase):
+    class _Field:
+        def __init__(self, name, offset, datatype):
+            self.name = name
+            self.offset = offset
+            self.datatype = datatype
+
+    class _Cloud:
+        def __init__(self, fields, data):
+            self.fields = fields
+            self.data = data
+            self.width = 2
+            self.height = 1
+            self.point_step = 16
+            self.row_step = 16
+            self.is_bigendian = False
+
+    class _Image:
+        def __init__(self, data, width, height, step):
+            self.data = data
+            self.width = width
+            self.height = height
+            self.step = step
+            self.encoding = "mono8"
+
+    def test_pointcloud2_parser_uses_field_offsets_not_field_order(self):
+        dtype = np.dtype([("y", "<f4"), ("x", "<f4"), ("z", "<f4")])
+        raw = bytearray(2 * 16)
+        view = np.ndarray((2,), dtype=dtype, buffer=raw, strides=(16,))
+        view["x"] = [1.0, 2.0]
+        view["y"] = [10.0, 11.0]
+        view["z"] = [20.0, 21.0]
+        cloud = self._Cloud([
+            self._Field("y", 0, 7),
+            self._Field("x", 4, 7),
+            self._Field("z", 8, 7),
+        ], bytes(raw))
+        np.testing.assert_allclose(
+            live.pointcloud2_to_xyz(cloud),
+            np.asarray([[1.0, 10.0, 20.0], [2.0, 11.0, 21.0]]))
+
+    def test_mono8_image_parser_honours_row_step_padding(self):
+        image = self._Image(bytes([1, 2, 99, 4, 5, 99]), 2, 2, 3)
+        np.testing.assert_array_equal(
+            live.image_to_mono8(image),
+            np.asarray([[1, 2], [4, 5]], dtype=np.uint8))
+
+
+class ExportTests(unittest.TestCase):
+    def test_rgb8_float32_packing_and_palette_colors(self):
+        engine = make_engine()
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([
+            [0.0, 0.0, 5.0],
+            [1.0, 0.0, 5.0],
+        ]))
+        class_ids = np.zeros((100, 100), dtype=np.uint8)
+        confidence = np.zeros((100, 100), dtype=np.uint8)
+        class_ids[50, 50] = 1
+        confidence[50, 50] = 255
+        engine.fuse_semantic_frame(0, class_ids, confidence, K_100)
+
+        xyz, rgb = engine.export_pointcloud_arrays()
+        self.assertEqual(xyz.dtype, np.float32)
+        self.assertEqual(rgb.dtype, np.float32)
+        self.assertEqual(xyz.shape, (2, 3))
+        self.assertEqual(rgb.shape, (2,))
+        self.assertTrue(xyz.flags["C_CONTIGUOUS"])
+        self.assertTrue(rgb.flags["C_CONTIGUOUS"])
+        packed = rgb.view(np.uint32)
+        order = np.argsort(xyz[:, 0])
+        self.assertEqual(int(packed[order[0]]), 0x3B82F6)  # Road #3B82F6
+        self.assertEqual(int(packed[order[1]]), 0x64748B)  # Unknown #64748B
+
+    def test_save_npz_round_trip(self):
+        engine = make_engine()
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([[0.0, 0.0, 5.0]]))
+        engine.fuse_semantic_frame(0, *semantic_frame(1, 255), K_100)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "map.npz"
+            engine.save_npz(path)
+            loaded = np.load(path)
+            self.assertEqual(loaded["xyz"].shape, (1, 3))
+            self.assertEqual(loaded["rgb"].dtype, np.uint32)
+            self.assertEqual(loaded["labels"].tolist(), [1])
+            self.assertEqual(loaded["class_ids"].tolist(),
+                             [1, 2, 3, 6, 5, 7, 8])
+
+
+class LatencyBenchmarkTests(unittest.TestCase):
+    def test_fusion_of_30000_local_voxels_under_80_ms(self):
+        engine = make_engine(min_confidence=0.35, min_views=2,
+                             single_view_min_confidence=0.75)
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        i, j, k = np.meshgrid(np.arange(40), np.arange(30), np.arange(25),
+                              indexing="ij")
+        points = np.column_stack((
+            -2.0 + 0.15 * i.ravel(),
+            -1.5 + 0.15 * j.ravel(),
+            8.0 + 0.12 * k.ravel(),
+        ))
+        self.assertEqual(len(np.unique(np.floor(points / 0.10), axis=0)), 30000)
+        engine.add_scan(points)
+        self.assertEqual(engine.voxel_count, 30000)
+        class_ids = np.ones((480, 640), dtype=np.uint8)
+        confidence = np.full((480, 640), 230, dtype=np.uint8)
+        k_matrix = np.asarray([[500.0, 0.0, 320.0],
+                               [0.0, 500.0, 240.0],
+                               [0.0, 0.0, 1.0]], dtype=np.float64)
+        timings = []
+        for stamp_ns in range(3):
+            started = time.perf_counter()
+            result = engine.fuse_semantic_frame(
+                stamp_ns, class_ids, confidence, k_matrix)
+            timings.append((time.perf_counter() - started) * 1000.0)
+            self.assertEqual(result["candidate_voxels"], 30000)
+        print("\n30k-voxel fusion: min=%.2f ms median=%.2f ms max=%.2f ms"
+              % (min(timings), float(np.median(timings)), max(timings)))
+        self.assertLess(min(timings), 80.0)
+
+
+class ProjectionFilterIntegrationTests(unittest.TestCase):
+    def test_zbuf_dilation_and_boundary_erosion_block_bleeding(self):
+        engine = make_engine(
+            min_views=1,
+            min_confidence=0.35,
+            single_view_min_confidence=0.5,
+            zbuf_dilate_px=1,
+            boundary_erode_px=2,
+            weight_ref_range_m=12.0,
+            denoise_isolated=True,
+        )
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        # Foreground at pixel (50, 50), z=5m; background 1 px right at (51, 50), z=15m;
+        # interior point at (20, 50), z=5m; class-boundary point at (50, 50) vs transition at u=50.
+        fg = np.array([0.0, 0.0, 5.0])       # u=50, v=50
+        bg = np.array([0.15, 0.0, 15.0])     # u=51, v=50 (adjacent to fg)
+        clean_fg = np.array([-1.5, 0.0, 5.0])  # u=20, v=50 (far from boundary)
+        engine.add_scan(np.vstack([fg, bg, clean_fg]))
+
+        class_ids = np.full((100, 100), 1, dtype=np.uint8)
+        class_ids[:, 60:] = 2  # boundary at u=59..60
+        confidence = np.full((100, 100), 255, dtype=np.uint8)
+        result = engine.fuse_semantic_frame(0, class_ids, confidence, K_100)
+        # bg at (51,50) is blocked by 1px z-buffer dilation around fg at (50,50)
+        self.assertEqual(result["voted_voxels"], 2)
+
+        # Boundary erosion: point at u=59 (within 2px of u=60 transition) receives no vote
+        edge_pt = np.array([0.45, 0.0, 5.0])  # u=59, v=50
+        engine.add_scan(np.asarray([edge_pt]))
+        res2 = engine.fuse_semantic_frame(0, class_ids, confidence, K_100)
+        self.assertEqual(res2["voted_voxels"], 2)
+
+        # Parser accepts new filter flags with backward-compatible defaults
+        parsed = live.build_parser().parse_args([])
+        self.assertEqual(parsed.zbuf_dilate_px, 0)
+        self.assertEqual(parsed.boundary_erode_px, 0)
+        self.assertEqual(parsed.weight_ref_range_m, 20.0)
+        self.assertFalse(parsed.denoise_isolated)
+
+
+class OdomDivergenceGuardTests(unittest.TestCase):
+    def test_z_out_of_bounds_freezes_map_and_fusion(self):
+        engine = make_engine(min_views=1)
+        self.assertTrue(engine.add_odom(0, [0.0, 0.0, 10.0], [0.0, 0.0, 0.0, 1.0]))
+        added = engine.add_scan(np.asarray([[0.0, 0.0, 15.0]]))
+        self.assertEqual(added, 1)
+        res_ok = engine.fuse_semantic_frame(0, *semantic_frame(1, 255), K_100)
+        self.assertTrue(res_ok["accepted"])
+        self.assertEqual(engine.voxel_count, 1)
+
+        # Simulated FAST-LIO divergence: z spikes to +83.7m
+        self.assertFalse(engine.add_odom(100_000_000, [75.0, -21.0, 83.7], [0.0, 0.0, 0.0, 1.0]))
+        self.assertTrue(engine.odom_diverged)
+        self.assertIn("odom_z_out_of_bounds", engine.odom_divergence_reason)
+
+        # Post-divergence scans and semantic frames are rejected cleanly
+        self.assertEqual(engine.add_scan(np.asarray([[10.0, 10.0, 2334.0], [1.0, 1.0, 5.0]])), 0)
+        self.assertEqual(engine.voxel_count, 1)
+        self.assertEqual(engine.rejected_scan_count, 1)
+        res_bad = engine.fuse_semantic_frame(100_000_000, *semantic_frame(2, 255), K_100)
+        self.assertFalse(res_bad["accepted"])
+        self.assertIn("odom diverged", res_bad["reason"])
+        self.assertEqual(engine.labels.tolist(), [1])
+
+    def test_instant_odom_jump_triggers_guard(self):
+        engine = make_engine(odom_max_step_m=12.0)
+        self.assertTrue(engine.add_odom(0, [10.0, 0.0, 12.0], [0.0, 0.0, 0.0, 1.0]))
+        self.assertTrue(engine.add_odom(100_000_000, [10.5, 0.0, 12.0], [0.0, 0.0, 0.0, 1.0]))
+        self.assertFalse(engine.add_odom(200_000_000, [45.0, 0.0, 12.0], [0.0, 0.0, 0.0, 1.0]))
+        self.assertTrue(engine.odom_diverged)
+        self.assertIn("odom_jump", engine.odom_divergence_reason)
+        self.assertTrue(engine.stats()["odom_diverged"])
+
+    def test_tilted_camera_init_z_descent_does_not_false_trigger(self):
+        # 20-deg tilted MID-360 flying +120m along horizontal +X sees z_lio drop to -35m
+        raw_lio = make_engine()
+        for step in range(25):
+            x = step * 5.0
+            z_lio = 7.0 * math.cos(math.radians(20.0)) - x * math.sin(math.radians(20.0))
+            self.assertTrue(
+                raw_lio.add_odom(step * 1_000_000_000, [x, 0.0, z_lio], [0.0, 0.0, 0.0, 1.0])
+            )
+        self.assertFalse(raw_lio.odom_diverged)
+        self.assertLess(raw_lio._odoms[-1][1][2], -30.0)
+
+
+class PrecisionAndSyncTests(unittest.TestCase):
+    def test_scan_range_crop_and_min_voxel_points_export_and_save(self):
+        engine = make_engine(
+            voxel_m=0.08,
+            scan_min_range_m=0.8,
+            scan_max_range_m=26.0,
+            min_voxel_points=2,
+        )
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        scan = np.asarray([
+            [0.0, 0.0, 0.4],     # < 0.8 m -> cropped
+            [0.0, 0.0, 5.01],    # 2 hits in same 0.08m voxel -> kept on export
+            [0.0, 0.0, 5.02],
+            [0.0, 0.0, 10.0],    # 1 hit -> filtered out by min_voxel_points=2
+            [0.0, 0.0, 32.0],    # > 26.0 m -> cropped
+        ], dtype=np.float64)
+        added = engine.add_scan(scan, sensor_origin_xyz=[0.0, 0.0, 0.0])
+        self.assertEqual(added, 2)
+        self.assertEqual(engine.voxel_count, 2)
+
+        engine.fuse_semantic_frame(0, *semantic_frame(1, 255), K_100)
+        xyz_pub, rgb_pub = engine.export_pointcloud_arrays()
+        self.assertEqual(len(xyz_pub), 1)
+        self.assertEqual(len(rgb_pub), 1)
+        np.testing.assert_allclose(xyz_pub[0], [0.0, 0.0, 5.015], atol=1e-4)
+
+        xyz_snap, colors_snap = engine.snapshot_publish_arrays()
+        self.assertEqual(xyz_snap.shape, (1, 3))
+        self.assertEqual(colors_snap.shape, (1, 3))
+
+        with tempfile.TemporaryDirectory() as directory:
+            out_path = Path(directory) / "sharp_map.npz"
+            engine.save_npz(out_path, frame_id="callis_map")
+            loaded = np.load(out_path)
+            self.assertEqual(loaded["xyz"].shape, (1, 3))
+            self.assertEqual(loaded["labels"].tolist(), [1])
+            self.assertEqual(loaded["label"].tolist(), [1])
+            self.assertEqual(loaded["point_counts"].tolist(), [2])
+
+    def test_compute_t_map_cam_synced_prevents_async_ghosting(self):
+        raw_lio = make_engine()
+        ident_q = [0.0, 0.0, 0.0, 1.0]
+        raw_lio.add_odom(0, [0.0, 0.0, 0.0], ident_q)
+        raw_lio.add_odom(100_000_000, [0.3, 0.0, 0.0], ident_q)
+        raw_lio.add_odom(200_000_000, [0.6, 0.0, 0.0], ident_q)
+
+        # Fused odom at t=0.1s arrives after raw LIO already advanced to t=0.2s.
+        # True T_map_cam is pure translation (0, 10, 0).
+        t_map_cam = live.compute_t_map_cam_synced(
+            raw_lio, 100_000_000, [0.3, 10.0, 0.0], ident_q
+        )
+        self.assertIsNotNone(t_map_cam)
+        np.testing.assert_allclose(t_map_cam[:3, 3], [0.0, 10.0, 0.0], atol=1e-9)
+        np.testing.assert_allclose(t_map_cam[:3, :3], np.eye(3), atol=1e-9)
+
+        # Fused odom ahead of raw LIO by 100 ms (> 50 ms tolerance) must return None.
+        stale = live.compute_t_map_cam_synced(
+            raw_lio, 300_000_000, [0.9, 10.0, 0.0], ident_q
+        )
+        self.assertIsNone(stale)
+
+
+if __name__ == "__main__":
+    unittest.main()

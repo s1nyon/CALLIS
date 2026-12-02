@@ -1,0 +1,36 @@
+# Callis v2.0 Stage H1: UAV High-Altitude Georeferencing Config
+scheme: "scheme_a"  # scheme_a | scheme_b | scheme_c
+map_frame: "callis_map"
+base_frame: "uav/base_link"
+publish_cloud: true
+cloud_voxel_m: 0.20
+min_cruise_alt_m: 10.0
+
+# IMU noise & bias random walk (aligned with 3.3.3.2 L2 surveying-grade IMU)
+gyro_noise_std: 0.0025
+accel_noise_std: 0.05
+gyro_bias_rw: 0.0001
+accel_bias_rw: 0.005
+
+# GNSS / AHRS measurement gating
+gnss_pos_gate_chi2: 16.27
+gnss_vel_gate_chi2: 16.27
+gnss_hdg_gate_chi2: 10.83
+use_imu_attitude_prior: true
+imu_att_roll_pitch_std_deg: 0.08
+imu_att_yaw_std_deg: 0.30
+
+# Scheme B: Local sliding-window point cloud refinement (strictly gated)
+refine_voxel_m: 0.35
+refine_max_submap_points: 40000
+refine_correspondence_radius_m: 0.90
+refine_max_delta_z_m: 0.25
+refine_max_delta_rp_deg: 0.40
+refine_min_correspondences: 80
+
+# Scheme C: Fixed-lag 6-DoF factor graph smoother
+fg_window_size: 20
+fg_gnss_huber_m: 0.35
+fg_vel_huber_mps: 0.50
+fg_hdg_huber_deg: 0.60
+fg_max_iters: 4

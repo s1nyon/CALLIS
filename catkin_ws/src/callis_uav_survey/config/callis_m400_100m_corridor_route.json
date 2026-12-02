@@ -1,0 +1,366 @@
+{
+  "schema_version": 1,
+  "route_name": "callis_m400_100m_corridor_route",
+  "description": "Full 4.2 km network survey at 105 m AGL and 12 m/s.  The route is an Euler trail over every analytic road box: start at the south T-junction (600, 0), finish at the north T-junction (600, 600), then land or RTL.  A 600 m launch transit from (0, 0) is reported separately.",
+  "coordinates": "x/y metres in the Gazebo world ENU frame; the take-off origin is [0, 0]. z_m is terrain-following absolute altitude above the world datum. yaw_deg is the desired ground-track heading.",
+  "world": "/home/s1nyon/code/callis/catkin_ws/src/callis_sim/worlds/callis_high_alt_corridor.world",
+  "ground_truth": "/home/s1nyon/code/callis/catkin_ws/src/callis_sim/config/high_alt_corridor_gt.json",
+  "coordinate_frame": "ENU",
+  "altitude_reference": "nominal AGL above the local road/ground surface",
+  "preferred_altitude_m": 105.0,
+  "takeoff_xy_m": [
+    0.0,
+    0.0
+  ],
+  "waypoints": [
+    {
+      "x_m": 600.0,
+      "y_m": 0.0,
+      "z_m": 105.0,
+      "yaw_deg": 0.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 0.0,
+      "road_id": "south_east",
+      "terrain_zone": "town_intersection"
+    },
+    {
+      "x_m": 1200.0,
+      "y_m": 0.0,
+      "z_m": 105.0,
+      "yaw_deg": 90.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 600.0,
+      "road_id": "east",
+      "terrain_zone": "open_gobi"
+    },
+    {
+      "x_m": 1200.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 1200.0,
+      "road_id": "north_east",
+      "terrain_zone": "forest"
+    },
+    {
+      "x_m": 600.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 1800.0,
+      "road_id": "north_west",
+      "terrain_zone": "town_intersection"
+    },
+    {
+      "x_m": 500.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 1900.0,
+      "road_id": "north_west",
+      "terrain_zone": "town_intersection"
+    },
+    {
+      "x_m": 475.0,
+      "y_m": 600.0,
+      "z_m": 105.401924,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.421924,
+      "chainage_m": 1925.0,
+      "road_id": "north_west",
+      "terrain_zone": "town_intersection"
+    },
+    {
+      "x_m": 450.0,
+      "y_m": 600.0,
+      "z_m": 106.5,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 1.52,
+      "chainage_m": 1950.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 425.0,
+      "y_m": 600.0,
+      "z_m": 108.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 3.02,
+      "chainage_m": 1975.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 400.0,
+      "y_m": 600.0,
+      "z_m": 109.5,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 4.52,
+      "chainage_m": 2000.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 375.0,
+      "y_m": 600.0,
+      "z_m": 110.598076,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 5.618076,
+      "chainage_m": 2025.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 350.0,
+      "y_m": 600.0,
+      "z_m": 111.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 6.02,
+      "chainage_m": 2050.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 325.0,
+      "y_m": 600.0,
+      "z_m": 110.598076,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 5.618076,
+      "chainage_m": 2075.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 300.0,
+      "y_m": 600.0,
+      "z_m": 109.5,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 4.52,
+      "chainage_m": 2100.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 275.0,
+      "y_m": 600.0,
+      "z_m": 108.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 3.02,
+      "chainage_m": 2125.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 250.0,
+      "y_m": 600.0,
+      "z_m": 106.5,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 1.52,
+      "chainage_m": 2150.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 225.0,
+      "y_m": 600.0,
+      "z_m": 105.401924,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.421924,
+      "chainage_m": 2175.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 200.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": 180.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 2200.0,
+      "road_id": "north_west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 0.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": -90.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 2400.0,
+      "road_id": "west",
+      "terrain_zone": null
+    },
+    {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "z_m": 105.0,
+      "yaw_deg": 0.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 3000.0,
+      "road_id": "south_west",
+      "terrain_zone": "rural_residential"
+    },
+    {
+      "x_m": 600.0,
+      "y_m": 0.0,
+      "z_m": 105.0,
+      "yaw_deg": 90.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 3600.0,
+      "road_id": "connector",
+      "terrain_zone": "town_intersection"
+    },
+    {
+      "x_m": 600.0,
+      "y_m": 600.0,
+      "z_m": 105.0,
+      "yaw_deg": 90.0,
+      "altitude_agl_m": 105.0,
+      "surface_z_m": 0.02,
+      "chainage_m": 4200.0,
+      "road_id": "connector",
+      "terrain_zone": "town_intersection"
+    }
+  ],
+  "waypoint_settle_seconds": [
+    1.5,
+    1.5,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.5,
+    1.5,
+    1.5,
+    0.0
+  ],
+  "expected_length_m": 4200.0,
+  "expected_length_3d_m": 4200.289176,
+  "allowed_length_m": [
+    4190.0,
+    4210.0
+  ],
+  "preferred_speed_mps": 12.0,
+  "hover_seconds": 8.0,
+  "profile": "terrain_following",
+  "min_agl_m": 105.0,
+  "max_surface_z_m": 6.02,
+  "max_absolute_z_m": 111.0,
+  "start_xyz_m": [
+    600.0,
+    0.0,
+    105.0
+  ],
+  "finish_xyz_m": [
+    600.0,
+    600.0,
+    105.0
+  ],
+  "post_route_action": "LAND_OR_RTL_AT_FINISH",
+  "launch_transit": {
+    "from_xy_m": [
+      0.0,
+      0.0
+    ],
+    "to_xy_m": [
+      600.0,
+      0.0
+    ],
+    "distance_m": 600.0,
+    "speed_mps": 12.0,
+    "duration_s": 50.0
+  },
+  "network_coverage": [
+    "south_east",
+    "east",
+    "north_east",
+    "north_west",
+    "west",
+    "south_west",
+    "connector"
+  ],
+  "estimated_flight": {
+    "route_execution_s": 357.499996,
+    "mission_s": 415.499996,
+    "leg_durations_s": [
+      50.0,
+      50.0,
+      50.0,
+      8.333333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      2.083333,
+      16.666667,
+      50.0,
+      50.0,
+      50.0
+    ],
+    "takeoff_hover_s": 8.0,
+    "launch_transit_s": 50.0,
+    "rtl_from_finish_s": 70.710678
+  },
+  "mission_under_2min": false,
+  "route_variants": [
+    {
+      "id": "full_network_4200m_105agl_12ms",
+      "role": "default_survey",
+      "waypoint_count": 21,
+      "expected_length_m": 4200.0,
+      "preferred_altitude_m": 105.0,
+      "preferred_speed_mps": 12.0,
+      "estimated_mission_s": 415.499996
+    },
+    {
+      "id": "quick_1p2km_105agl_12ms",
+      "role": "regression",
+      "config_path": "/home/s1nyon/code/callis/catkin_ws/src/callis_uav_survey/config/callis_m400_100m_quick_route.json",
+      "waypoint_count": 3,
+      "expected_length_m": 1200.0,
+      "preferred_altitude_m": 105.0,
+      "preferred_speed_mps": 12.0,
+      "estimated_mission_s": 110.0
+    }
+  ]
+}

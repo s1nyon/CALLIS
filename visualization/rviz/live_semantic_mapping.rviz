@@ -1,0 +1,171 @@
+Panels:
+  - Class: rviz/Displays
+    Help Height: 0
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Live 3D Semantic Map1
+        - /FAST-LIO Flight Path1
+        - /Current UAV Pose1
+        - /Live Semantic Camera1
+      Splitter Ratio: 0.52
+    Tree Height: 760
+  - Class: rviz/Selection
+    Name: Selection
+  - Class: rviz/Tool Properties
+    Name: Tool Properties
+    Splitter Ratio: 0.5
+  - Class: rviz/Views
+    Name: Views
+    Splitter Ratio: 0.5
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.35
+      Cell Size: 5
+      Class: rviz/Grid
+      Color: 82; 93; 104
+      Enabled: true
+      Line Style:
+        Line Width: 0.02
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 30
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Alpha: 1
+      Class: rviz/PointCloud2
+      Color: 152; 162; 173
+      Color Transformer: RGB8
+      Decay Time: 0
+      Enabled: true
+      Name: Live 3D Semantic Map
+      Position Transformer: XYZ
+      Queue Size: 1
+      Selectable: false
+      Size (Pixels): 3
+      Size (m): 0.085
+      Style: Flat Squares
+      Topic: /callis/live/semantic_map
+      Unreliable: false
+      Use Fixed Frame: true
+      Value: true
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 32.5
+        Min Value: -0.25
+        Value: false
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz/PointCloud2
+      Color: 120; 245; 255
+      Color Transformer: FlatColor
+      Decay Time: 0.5
+      Enabled: true
+      Name: Live LiDAR Scan
+      Position Transformer: XYZ
+      Queue Size: 3
+      Selectable: false
+      Size (Pixels): 2
+      Size (m): 0.03
+      Style: Points
+      Topic: /cloud_registered
+      Unreliable: false
+      Use Fixed Frame: true
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 50; 200; 255
+      Enabled: true
+      Head Length: 0.25
+      Head Radius: 0.12
+      Line Style: Lines
+      Line Width: 0.15
+      Name: FAST-LIO Flight Path
+      Shaft Length: 0.25
+      Shaft Radius: 0.06
+      Topic: /callis/live/trajectory
+      Unreliable: false
+      Value: true
+    - Alpha: 1
+      Axes Length: 1.5
+      Axes Radius: 0.12
+      Class: rviz/Pose
+      Color: 255; 70; 70
+      Enabled: true
+      Head Length: 0.3
+      Head Radius: 0.1
+      Name: Current UAV Pose
+      Shaft Length: 1.5
+      Shaft Radius: 0.08
+      Shape: Axes
+      Topic: /callis/live/uav_pose
+      Unreliable: false
+      Value: true
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /uav/semantic_segmentation/overlay
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Live Semantic Camera
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: raw
+      Unreliable: false
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 38; 43; 48
+    Default Light: true
+    Fixed Frame: callis_map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+    - Class: rviz/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 55
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Field of View: 0.785398
+      Focal Point:
+        X: 22
+        Y: 0
+        Z: 2
+      Focal Shape Fixed Size: false
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Corridor oblique
+      Near Clip Distance: 0.01
+      Pitch: 0.55
+      Target Frame: callis_map
+      Yaw: -0.65
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 1440
+  Hide Left Dock: false
+  Hide Right Dock: true
+  Width: 2560
+  X: 0
+  Y: 0

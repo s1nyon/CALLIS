@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "mission_text": "尽可能补全建图区域内的 Unknown 未知区域，在有限时间内最大化语义地图覆盖率。",
+  "budget_s": 600.0,
+  "home_pose": [0.0, 0.0, 12.0, 0.0],
+  "roi_bounds_xy_m": {
+    "x_min": -65.0,
+    "x_max": 150.0,
+    "y_min": -80.0,
+    "y_max": 80.0
+  },
+  "altitude_bounds_m": {
+    "min_z": 4.0,
+    "max_z": 16.0
+  },
+  "hole_extraction": {
+    "coarse_res_m": 1.5,
+    "min_unknown_voxels": 350,
+    "max_cluster_span_m": 28.0,
+    "max_holes": 36,
+    "z_min_m": -1.5,
+    "z_max_m": 25.0,
+    "layer_thresholds_m": {
+      "ground_max_z": 2.5,
+      "facade_max_z": 6.9
+    }
+  },
+  "camera": {
+    "width": 640,
+    "height": 480,
+    "horizontal_fov_rad": 1.047,
+    "pitch_down_rad": 0.5235987755982988,
+    "body_offset_xyz_m": [0.08, 0.0, -0.045],
+    "min_depth_m": 0.5,
+    "max_depth_m": 20.0
+  },
+  "viewpoint_planning": {
+    "occ_res_m": 0.5,
+    "zbuf_width": 80,
+    "zbuf_height": 60,
+    "zbuf_tolerance_m": 0.85,
+    "safety_clearance_m": 4.0,
+    "facade_clearance_bonus_m": 0.5,
+    "overhead_clearance_m": 2.5,
+    "yaw_samples": 8,
+    "standoff_radii_m": [8.0, 13.0, 18.0],
+    "altitude_penalty_weight": 1.5,
+    "top_k": 10,
+    "min_expected_gain": 20,
+    "min_viewpoint_separation_m": 10.0,
+    "global_gain_slots": 4,
+    "min_cost_floor_m": 12.0,
+    "visited_suppression_radius_m": 16.0,
+    "visited_viewpoint_radius_m": 8.0,
+    "visited_max_revisits": 2,
+    "blacklist_radius_m": 10.0,
+    "low_yield_ratio": 0.15,
+    "low_yield_strikes": 2
+  },
+  "som_renderer": {
+    "max_size_px": 768,
+    "background_hex": "#171d24",
+    "unknown_highlight_hex": "#FF3DF0"
+  },
+  "execution": {
+    "reach_radius_m": 2.8,
+    "hover_observe_s": 2.5,
+    "goal_timeout_s": 75.0,
+    "resend_interval_s": 4.0,
+    "replan_interval_s": 15.0,
+    "qwen_timeout_s": 15.0,
+    "fallback_wait_s": 12.0,
+    "return_home_on_budget": true
+  }
+}

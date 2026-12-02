@@ -1,0 +1,35 @@
+# ROS / catkin build outputs & legacy overlay workspaces
+catkin_ws/build/
+catkin_ws/devel/
+catkin_ws/logs/
+catkin_ws/.catkin_tools/
+catkin_ws/.super/
+catkin_ws/.fast_lio/
+
+# Large experiment artifacts, models, bags & rendered visualizations
+artifacts/*
+!artifacts/.gitignore
+visualization/rendered/
+
+# External third-party repositories, Gazebo model caches & mountpoints
+third_party/
+maps/
+px4/
+
+# Python, test & tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+.agents/
+.aws/
+.codex/
+.vscode/
+
+# OS & temporary files
+.DS_Store
+*.swp
+*.swo
+*~
+*.log

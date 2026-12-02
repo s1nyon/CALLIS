@@ -1,0 +1,7 @@
+# Let a host ROS node use the same Noetic master as the SITL container.
+services:
+  dev:
+    network_mode: host
+    environment:
+      ROS_MASTER_URI: http://127.0.0.1:11311
+      ROS_IP: 127.0.0.1

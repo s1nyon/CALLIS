@@ -1,0 +1,13 @@
+<launch>
+  <arg name="scheme" default="scheme_a"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="config_file" default="$(find callis_aerial_georef)/config/aerial_georef.yaml"/>
+  <arg name="publish_cloud" default="true"/>
+
+  <node pkg="callis_aerial_georef" type="aerial_georef_node.py" name="aerial_georef_node" output="screen">
+    <rosparam command="load" file="$(arg config_file)"/>
+    <param name="scheme" value="$(arg scheme)"/>
+    <param name="sensor_frames" value="$(arg sensor_frames)"/>
+    <param name="publish_cloud" value="$(arg publish_cloud)"/>
+  </node>
+</launch>

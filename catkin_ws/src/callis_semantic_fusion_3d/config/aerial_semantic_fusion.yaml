@@ -1,0 +1,43 @@
+# Callis v2.0 Stage H2 C++ High-Altitude Sliding-Window 3D Semantic Fusion Parameters
+# Aligned with callis_sim/config/sensor_frames.json (M400 + Zenmuse L2 + 1024x1024@10Hz RGB)
+
+odom_topic: "/uav/aerial_georef/odom"
+cloud_topic: "/uav/aerial_georef/cloud_world"
+camera_info_topic: "/uav/rgb/camera_info"
+class_id_topic: "/uav/semantic_segmentation/class_id"
+confidence_topic: "/uav/semantic_segmentation/confidence"
+
+map_topic: "/callis/aerial_semantic/map"
+stats_topic: "/callis/aerial_semantic/stats"
+frozen_chunk_topic: "/callis/aerial_semantic/frozen_chunk_ready"
+map_frame: "callis_map"
+
+# Camera extrinsics in uav/base_link (from callis_sim/config/sensor_frames.json)
+cam_xyz: [0.055, 0.0, -0.18]
+cam_rpy: [0.0, 1.5707963267948966, 0.0]
+cam_optical_quat_xyzw: [-0.5, 0.5, -0.5, 0.5]
+
+# Sliding-window voxel store (memory-bounded for Manifold 3 16 GB RAM over 10 km)
+voxel_m: 0.20
+chunk_size_m: 40.0
+active_window_radius_m: 180.0
+fuse_chunk_radius_m: 135.0
+max_frozen_chunks: 16
+stream_frozen_chunks: true
+
+# High-altitude pinhole projection & multi-view voting
+z_buffer_tol_m: 0.65
+min_depth_m: 10.0
+max_depth_m: 260.0
+min_confidence: 0.35
+min_views: 2
+single_view_min_conf: 0.72
+weight_ref_alt_m: 105.0
+weight_scale_m: 80.0
+
+# Flight envelope & publishing
+cruise_alt_min_m: 70.0
+max_pose_gap_s: 0.25
+publish_rate_hz: 2.0
+publish_full_map: true
+publish_labeled_only: false

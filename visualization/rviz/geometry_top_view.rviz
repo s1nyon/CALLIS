@@ -1,0 +1,142 @@
+Panels:
+  - Class: rviz/Displays
+    Help Height: 0
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global geometry map1
+        - /Estimated flight path1
+      Splitter Ratio: 0.52
+    Tree Height: 720
+  - Class: rviz/Selection
+    Name: Selection
+  - Class: rviz/Tool Properties
+    Name: Tool Properties
+    Splitter Ratio: 0.5
+  - Class: rviz/Views
+    Name: Views
+    Splitter Ratio: 0.5
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.15
+      Cell Size: 5
+      Class: rviz/Grid
+      Color: 82; 93; 104
+      Enabled: false
+      Line Style:
+        Line Width: 0.02
+        Value: Lines
+      Name: Ground reference
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 16
+      Reference Frame: <Fixed Frame>
+      Value: false
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds:
+        Max Value: 32.5
+        Min Value: -0.25
+        Value: false
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz/PointCloud2
+      Color Transformer: AxisColor
+      Decay Time: 0
+      Enabled: true
+      Name: Global geometry map
+      Position Transformer: XYZ
+      Queue Size: 1
+      Selectable: false
+      Size (Pixels): 2
+      Size (m): 0.035
+      Style: Points
+      Topic: /callis/visualization/geometry_map
+      Unreliable: false
+      Use Fixed Frame: true
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 50; 155; 255
+      Enabled: true
+      Head Length: 0.25
+      Head Radius: 0.12
+      Line Style: Lines
+      Line Width: 0.12
+      Name: Estimated flight path
+      Shaft Length: 0.25
+      Shaft Radius: 0.06
+      Topic: /callis/visualization/estimated_path
+      Unreliable: false
+      Value: true
+    - Alpha: 1
+      Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /callis/visualization/start_marker
+      Name: Route start marker
+      Namespaces:
+        estimated_path: true
+      Queue Size: 100
+      Value: true
+    - Alpha: 1
+      Class: rviz/Marker
+      Enabled: true
+      Marker Topic: /callis/visualization/current_pose
+      Name: Current FAST-LIO pose
+      Namespaces:
+        estimated_uav: true
+      Queue Size: 100
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 38; 43; 48
+    Default Light: true
+    Fixed Frame: callis_map
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+    - Class: rviz/Measure
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 72
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Field of View: 0.785398
+      Focal Point:
+        X: 10
+        Y: -7
+        Z: 1
+      Focal Shape Fixed Size: false
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Global top-down
+      Near Clip Distance: 0.01
+      Pitch: 1.570796
+      Target Frame: callis_map
+      Yaw: 0
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 1440
+  Hide Left Dock: false
+  Hide Right Dock: true
+  Width: 2560
+  X: 0
+  Y: 0

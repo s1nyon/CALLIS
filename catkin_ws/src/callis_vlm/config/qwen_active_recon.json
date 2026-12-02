@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "provider": "dashscope-cn-beijing",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+  "env_file": "~/.callis/qwen.env",
+  "api_key_env": "DASHSCOPE_API_KEY",
+  "model": "qwen3.8-flash",
+  "timeout_s": 15.0,
+  "max_tokens": 420,
+  "temperature": 0.2,
+  "enable_thinking": false,
+  "bypass_proxy": true,
+  "max_candidates": 10,
+  "max_plan_length": 3
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>livox_laser_simulation</name>
+  <version>0.1.0</version>
+  <description>Gazebo Classic MID-360 ray plugin, pinned from the PointCloud2_1 upstream branch.</description>
+  <maintainer email="callis@todo.todo">CALLIS maintainers</maintainer>
+  <license>MIT</license>
+  <url type="repository">https://github.com/qiurongcan/Mid360_imu_sim</url>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>gazebo_ros</depend>
+  <depend>pcl_conversions</depend>
+  <depend>pcl_ros</depend>
+  <depend>roscpp</depend>
+  <depend>tf</depend>
+  <export>
+    <gazebo_ros plugin_path="${prefix}/lib"/>
+  </export>
+</package>
