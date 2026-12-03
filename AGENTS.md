@@ -11,7 +11,7 @@
 - **跨线隔离约束**：
   - 修改 `[shared]` 共享模块时，**必须通过参数/Profile 区分行为，不得硬编码单一航高或传感器假设，不得破坏另一条线的默认参数与单测**。
   - 修改 `[high-alt]` 专属模块时，不得引入对 `[low-alt]` 包的依赖；反之亦然。
-  - **交付防泄露红线**：`high-alt` 真实项目交付包严禁混入大创专属模块（`callis_vlm`、`callis_active_recon`、`callis_semantic_sandbox`、`callis_lio_mapping`、`callis_uav_local_planning`、`callis_ground_projection_2d` 及宣讲 PPT）；`low-alt` 大创交付包严禁混入 `doc/source.pdf`、`方案设备清单及价格对照.docx` 及 `high-alt` 专属模块。交付必须通过 `scripts/export_deliverable.py` 执行清单审计。
+  - **交付防泄露红线**：`high-alt` 真实项目交付包严禁混入大创专属模块（`callis_vlm`、`callis_active_recon`、`callis_semantic_sandbox`、`callis_lio_mapping`、`callis_uav_local_planning` 及宣讲 PPT）；`low-alt` 大创交付包严禁混入 `doc/source.pdf`、`方案设备清单及价格对照.docx` 及 `high-alt` 专属模块。交付必须通过 `scripts/export_deliverable.py` 执行清单审计。
 
 ## 2. 模块归属索引
 
@@ -30,7 +30,6 @@
 | **`[low-alt]`** | [callis_lio_mapping](catkin_ws/src/callis_lio_mapping/README.md) | 低空 `FAST-LIO2` + 异步 GNSS 位姿图融合消漂移。 |
 | **`[low-alt]`** | [callis_uav_local_planning](catkin_ws/src/callis_uav_local_planning/README.md) | 低空 `SUPER` 三维局部避障与 PX4 桥接。 |
 | **`[low-alt]`** | [callis_semantic_sandbox](catkin_ws/src/callis_semantic_sandbox/README.md) / [callis_vlm](catkin_ws/src/callis_vlm/README.md) / [callis_active_recon](catkin_ws/src/callis_active_recon/README.md) | 三维语义沙盒、Qwen LLM/VLM 客户端、主动补扫调度与 Web 控制台（及后续大创低空协同扩展）。 |
-| **`[low-alt]`** | [callis_ground_projection_2d](catkin_ws/src/callis_ground_projection_2d/README.md) | 低空二维地面投影拼图。 |
 
 ## 3. 代码、仿真产物与数据归档规范
 

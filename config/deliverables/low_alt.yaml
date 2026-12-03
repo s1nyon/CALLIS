@@ -31,7 +31,6 @@ include_paths:
   - catkin_ws/src/callis_uav_local_planning
   - catkin_ws/src/callis_road_segmentation
   - catkin_ws/src/callis_semantic_fusion_3d
-  - catkin_ws/src/callis_ground_projection_2d
   - catkin_ws/src/callis_semantic_sandbox
   - catkin_ws/src/callis_vlm
   - catkin_ws/src/callis_active_recon

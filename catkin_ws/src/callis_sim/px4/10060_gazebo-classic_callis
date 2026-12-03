@@ -1,0 +1,55 @@
+#!/bin/sh
+# CALLIS_MANAGED_AIRFRAME: 10060_gazebo-classic_callis
+#
+# @name CALLIS Low-Altitude Street-Level Survey Quadrotor
+#
+# @type Quadrotor X (SUPER-class 280 mm, 1.5 kg with MID-360 + RGB)
+# @maintainer CALLIS
+#
+
+. ${R}etc/init.d/rc.mc_defaults
+
+# 280 mm X-layout geometry (|x| = |y| = 0.099 m)
+param set-default CA_AIRFRAME 0
+param set-default CA_ROTOR_COUNT 4
+param set-default CA_ROTOR0_PX 0.099
+param set-default CA_ROTOR0_PY 0.099
+param set-default CA_ROTOR0_KM 0.05
+param set-default CA_ROTOR1_PX -0.099
+param set-default CA_ROTOR1_PY -0.099
+param set-default CA_ROTOR1_KM 0.05
+param set-default CA_ROTOR2_PX 0.099
+param set-default CA_ROTOR2_PY -0.099
+param set-default CA_ROTOR2_KM -0.05
+param set-default CA_ROTOR3_PX -0.099
+param set-default CA_ROTOR3_PY 0.099
+param set-default CA_ROTOR3_KM -0.05
+
+param set-default PWM_MAIN_FUNC1 101
+param set-default PWM_MAIN_FUNC2 102
+param set-default PWM_MAIN_FUNC3 103
+param set-default PWM_MAIN_FUNC4 104
+
+# Low-altitude (4-20 m AGL) agile mapping & SUPER avoidance flight envelope
+param set-default MPC_THR_HOVER 0.50
+param set-default MPC_XY_VEL_MAX 6.0
+param set-default MPC_XY_CRUISE 3.0
+param set-default MPC_XY_P 1.5
+param set-default MPC_XY_VEL_P_ACC 1.8
+param set-default MPC_XY_VEL_D_ACC 0.35
+param set-default MPC_ACC_HOR_MAX 4.0
+param set-default MPC_ACC_HOR 3.0
+param set-default MPC_DEC_HOR_SLOW 3.0
+param set-default MPC_Z_VEL_MAX_UP 3.0
+param set-default MPC_Z_VEL_MAX_DN 1.5
+param set-default MPC_ACC_UP_MAX 3.0
+param set-default MPC_ACC_DOWN_MAX 2.0
+param set-default MPC_TILTMAX_AIR 30.0
+param set-default MPC_YAWRAUTO_MAX 60.0
+param set-default MC_ROLLRATE_MAX 180.0
+param set-default MC_PITCHRATE_MAX 180.0
+param set-default MC_YAWRATE_MAX 90.0
+param set-default MIS_TAKEOFF_ALT 7.0
+param set-default COM_DISARM_PRFLT -1
+param set-default NAV_DLL_ACT 0
+param set-default COM_RCL_EXCEPT 4

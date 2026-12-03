@@ -15,7 +15,7 @@ visualization/rendered/
 # External third-party repositories, Gazebo model caches & mountpoints
 third_party/
 maps/
-px4/
+/px4/
 
 # Python, test & tool caches
 __pycache__/

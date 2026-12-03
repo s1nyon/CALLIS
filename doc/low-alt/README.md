@@ -20,7 +20,7 @@
   - `catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json`
   - `catkin_ws/src/callis_sim/launch/start_low_alt.launch`
 - **专属 ROS 包**：
-  - `callis_lio_mapping`、`callis_uav_local_planning`、`callis_ground_projection_2d`
+  - `callis_lio_mapping`、`callis_uav_local_planning`
   - `callis_semantic_sandbox`、`callis_vlm`、`callis_active_recon`
 - **Overlay 构建**：`FAST_LIO` 与 `SUPER` 隔离在 `catkin_ws/.fast_lio` 与 `catkin_ws/.super`，容器内通过 `bash shfiles/build_low_alt_overlays.sh` 构建。
 
