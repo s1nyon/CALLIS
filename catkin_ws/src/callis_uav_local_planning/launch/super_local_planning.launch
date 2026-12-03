@@ -2,7 +2,7 @@
   <arg name="config_path" default="$(find callis_uav_local_planning)/config/callis_super_mapping.yaml"/>
   <arg name="gnss_fusion" default="true"/>
   <arg name="lidar_install" default="upright_tilted"/>
-  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames_low_alt.json"/>
   <arg name="cruise_altitude" default="7.0"/>
   <arg name="map_frame" default="callis_map"/>
 

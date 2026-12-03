@@ -29,7 +29,7 @@ import fuse_semantic_classes as offline_fusion
 import live_semantic_fusion as live
 
 
-SENSOR_FRAMES = REPO / "catkin_ws/src/callis_sim/config/sensor_frames.json"
+SENSOR_FRAMES = REPO / "catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json"
 CLASS_CONFIG = (REPO / "catkin_ws/src/callis_road_segmentation/config"
                 / "semantic_classes_v1.json")
 K_100 = np.asarray([[100.0, 0.0, 50.0],

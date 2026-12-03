@@ -3,7 +3,7 @@
   <arg name="gnss_topic" default="/mavros/global_position/raw/fix"/>
   <arg name="map_frame" default="callis_map"/>
   <arg name="lidar_install" default="upright_tilted"/>
-  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames_low_alt.json"/>
   <arg name="keyframe_dist_m" default="1.8"/>
   <arg name="synthetic_noise" default="false"/>
 

@@ -202,13 +202,13 @@ def load_base_lidar_transform(sensor_frames, lidar_install="upright_tilted"):
 
 def default_sensor_frames():
     candidate = (Path(__file__).resolve().parents[2]
-                 / "callis_sim" / "config" / "sensor_frames.json")
+                 / "callis_sim" / "config" / "sensor_frames_low_alt.json")
     if candidate.is_file():
         return candidate
     try:
         import rospkg
 
-        return Path(rospkg.RosPack().get_path("callis_sim")) / "config" / "sensor_frames.json"
+        return Path(rospkg.RosPack().get_path("callis_sim")) / "config" / "sensor_frames_low_alt.json"
     except Exception:
         return candidate
 
