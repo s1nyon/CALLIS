@@ -1,0 +1,44 @@
+<launch>
+  <arg name="config_path" default="$(find callis_uav_local_planning)/config/callis_super_mapping.yaml"/>
+  <arg name="gnss_fusion" default="true"/>
+  <arg name="lidar_install" default="upright_tilted"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="cruise_altitude" default="7.0"/>
+  <arg name="map_frame" default="callis_map"/>
+
+  <!-- Transform LIO / GNSS odometry + registered cloud into callis_map for SUPER ROG-Map -->
+  <node pkg="callis_uav_local_planning"
+        type="pointcloud_odom_adapter.py"
+        name="callis_super_adapter"
+        output="screen">
+    <param name="gnss_fusion" value="$(arg gnss_fusion)"/>
+    <param name="lidar_install" value="$(arg lidar_install)"/>
+    <param name="sensor_frames" value="$(arg sensor_frames)"/>
+    <param name="map_frame" value="$(arg map_frame)"/>
+    <param name="cloud_in_topic" value="/cloud_registered"/>
+    <param name="raw_odom_topic" value="/Odometry"/>
+    <param name="fused_odom_topic" value="/callis/lio_gnss/odometry"/>
+    <param name="cloud_out_topic" value="/callis/super/cloud"/>
+    <param name="odom_out_topic" value="/callis/super/odom"/>
+  </node>
+
+  <!-- Bridge SUPER PositionCommand -> PX4 MAVROS offboard setpoints with safe takeoff/hover/landing -->
+  <node pkg="callis_uav_local_planning"
+        type="super_px4_bridge.py"
+        name="callis_super_px4_bridge"
+        output="screen">
+    <param name="takeoff_altitude_m" value="$(arg cruise_altitude)"/>
+    <param name="odom_topic" value="/callis/super/odom"/>
+    <param name="pos_cmd_topic" value="/callis/super/pos_cmd"/>
+    <param name="land_topic" value="/callis/super/land_trigger"/>
+    <param name="bridge_state_topic" value="/callis/super/bridge_state"/>
+  </node>
+
+  <!-- SUPER 3D receding-horizon obstacle avoidance FSM (built in isolated overlay catkin_ws/.super) -->
+  <node pkg="super_planner"
+        type="fsm_node"
+        name="super_fsm_node"
+        output="screen">
+    <param name="config_path" value="$(arg config_path)"/>
+  </node>
+</launch>

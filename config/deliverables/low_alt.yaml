@@ -1,0 +1,70 @@
+profile: low_alt
+package_prefix: callis-low-alt-delivery
+description: "CALLIS low-alt 大创低空精细三维语义建图与空地协同交付包"
+
+include_paths:
+  - LICENSE
+  - README.md
+  - AGENTS.md
+  - start.sh
+  - stop.sh
+  - docker
+  - shfiles/start.sh
+  - shfiles/start_low_alt.sh
+  - shfiles/stop.sh
+  - shfiles/enter.sh
+  - shfiles/setup_callis_airframe.sh
+  - shfiles/build_low_alt_overlays.sh
+  - shfiles/visualize.sh
+  - shfiles/arrange_demo_windows.py
+  - doc/low-alt
+  - doc/shared
+  - doc/assets/low_alt_hero.jpg
+  - doc/assets/low_alt_detail.jpg
+  - visualization
+  - scripts/summarize_experiments.py
+  - catkin_ws/src/CMakeLists.txt
+  - catkin_ws/src/callis_sim
+  - catkin_ws/src/callis_satellite_roads
+  - catkin_ws/src/callis_uav_survey
+  - catkin_ws/src/callis_lio_mapping
+  - catkin_ws/src/callis_uav_local_planning
+  - catkin_ws/src/callis_road_segmentation
+  - catkin_ws/src/callis_semantic_fusion_3d
+  - catkin_ws/src/callis_ground_projection_2d
+  - catkin_ws/src/callis_semantic_sandbox
+  - catkin_ws/src/callis_vlm
+  - catkin_ws/src/callis_active_recon
+  - catkin_ws/src/livox_laser_simulation
+
+exclude_globs:
+  - "**/__pycache__/**"
+  - "**/*.pyc"
+  - "**/*.pyo"
+  - "**/.pytest_cache/**"
+  - "**/.DS_Store"
+  - "**/*.log"
+  - "visualization/rendered/**"
+  - "catkin_ws/src/callis_sim/models/callis_m400/**"
+  - "catkin_ws/src/callis_sim/models/callis_western_valley_env/**"
+  - "catkin_ws/src/callis_sim/worlds/callis_western_valley.world"
+  - "catkin_ws/src/callis_sim/worlds/callis_high_alt_corridor.world"
+  - "catkin_ws/src/callis_sim/config/sensor_frames_high_alt.json"
+  - "catkin_ws/src/callis_sim/config/high_alt_corridor_gt.json"
+  - "catkin_ws/src/callis_sim/config/western_valley_gt.json"
+  - "catkin_ws/src/callis_sim/launch/start_high_alt.launch"
+  - "catkin_ws/src/callis_uav_survey/config/callis_m400_*"
+
+forbidden_patterns:
+  - "doc/source.pdf"
+  - "*source.pdf"
+  - "*价格对照*"
+  - "*设备清单*"
+  - "CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD"
+  - "doc/high-alt/**"
+  - "catkin_ws/src/callis_aerial_georef/**"
+  - "catkin_ws/src/callis_map_transport/**"
+  - "catkin_ws/src/callis_ugv_map_server/**"
+  - "catkin_ws/src/callis_ugv_odometry/**"
+  - "shfiles/start_high_alt.sh"
+  - "doc/assets/high_alt_*"

@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "platform": {
+    "name": "callis_low_alt",
+    "reference_hardware": "SUPER-class 280 mm Quadrotor + Livox MID-360 + 640x480 Forward-Down 30 deg RGB + GNSS",
+    "unfolded_dimensions_m": [0.415, 0.453, 0.243],
+    "rotor_xy_m": 0.099,
+    "rotor_z_m": -0.025,
+    "rotor_radius_m": 0.089,
+    "total_takeoff_mass_kg": 1.50,
+    "nominal_cruise_alt_agl_m": 7.0,
+    "nominal_cruise_speed_mps": 2.4,
+    "max_horizontal_speed_mps": 6.0
+  },
+  "lidar": {
+    "xyz": [0.0002, -0.0017, 0.085],
+    "rpy": [0.0, 0.3490658503988659, 0.0],
+    "mass_kg": 0.265,
+    "range_min_m": 0.2,
+    "range_max_m": 50.0,
+    "range_noise_stddev_m": 0.0,
+    "hfov_deg": 360.0,
+    "update_rate_hz": 10.0,
+    "points_per_scan": 8000,
+    "multi_return_en": false,
+    "pattern_csv": "mid360.csv",
+    "default_installation": "upright_tilted",
+    "installations": {
+      "upright_tilted": {
+        "xyz": [0.0002, -0.0017, 0.085],
+        "rpy": [0.0, 0.3490658503988659, 0.0],
+        "pattern_csv": "mid360.csv",
+        "description": "MID-360 mounted upright with 20 deg nose-down pitch (standard 7-20 m low-alt mapping profile)."
+      },
+      "upright_tilted_30": {
+        "xyz": [0.0002, -0.0017, 0.085],
+        "rpy": [0.0, 0.5235987755982988, 0.0],
+        "pattern_csv": "mid360.csv",
+        "description": "MID-360 mounted upright with 30 deg nose-down pitch (dense road/facade v7-v9 profile)."
+      },
+      "upright": {
+        "xyz": [0.0002, -0.0017, 0.085],
+        "rpy": [0.0, 0.0, 0.0],
+        "pattern_csv": "mid360.csv",
+        "description": "MID-360 mounted level upright (0 deg pitch)."
+      },
+      "original": {
+        "xyz": [0.0002, -0.0017, 0.085],
+        "rpy": [0.0, 0.0, 0.0],
+        "pattern_csv": "mid360.csv",
+        "description": "Legacy alias for level upright MID-360 mounting (0 deg pitch)."
+      },
+      "inverted": {
+        "xyz": [0.0002, -0.0017, -0.065],
+        "rpy": [3.141592653589793, 0.0, 0.0],
+        "pattern_csv": "mid360.csv",
+        "description": "MID-360 mounted inverted underneath the fuselage."
+      }
+    }
+  },
+  "rgb": {
+    "xyz": [0.08, 0.0, -0.045],
+    "rpy": [0.0, 0.5235987755982988, 0.0],
+    "optical_quaternion_xyzw": [-0.5, 0.5, -0.5, 0.5],
+    "mass_kg": 0.05,
+    "clip_near_m": 0.2,
+    "clip_far_m": 30.0,
+    "update_rate_hz": 10.0,
+    "default_installation": "forward_down_30",
+    "installations": {
+      "forward_down_30": {
+        "xyz": [0.08, 0.0, -0.045],
+        "rpy": [0.0, 0.5235987755982988, 0.0],
+        "width": 640,
+        "height": 480,
+        "horizontal_fov_rad": 1.047,
+        "hfov_deg": 60.0,
+        "description": "Forward-down 30 deg 640x480 @ 10 Hz RGB (60 deg HFOV, Semantic U-Net v2 + active recon profile)."
+      },
+      "nadir": {
+        "xyz": [0.08, 0.0, -0.045],
+        "rpy": [0.0, 1.5707963267948966, 0.0],
+        "width": 640,
+        "height": 480,
+        "horizontal_fov_rad": 1.047,
+        "hfov_deg": 60.0,
+        "description": "Nadir 90 deg downward 640x480 @ 10 Hz RGB (60 deg HFOV)."
+      }
+    }
+  },
+  "imu": {
+    "xyz": [0.0, 0.0, 0.0],
+    "rpy": [0.0, 0.0, 0.0],
+    "update_rate_hz": 200.0,
+    "gaussian_noise": 0.0002,
+    "topic": "/uav/lidar/imu",
+    "frame_id": "uav/lidar_link"
+  },
+  "gnss": {
+    "primary_antenna_base_xyz": [0.0, 0.0, 0.05],
+    "default_profile": "rtk_fix",
+    "origin_lla": [47.3977419, 8.5456339, 535.32],
+    "rate_hz": 10.0
+  }
+}

@@ -1,0 +1,484 @@
+{
+  "schema_version": 1,
+  "route_name": "callis_7m_small_city_sam_road",
+  "description": "Generated survey route callis_7m_small_city_sam_road.",
+  "coordinates": "x/y offsets in metres from the takeoff position; yaw_deg is relative to the takeoff heading.",
+  "road_graph_path": "artifacts/sitl/small_city_sam_road_20261129/sam_road_gsd0p5_tta/road_graph.json",
+  "extractor": "sam_road",
+  "num_nodes": 13,
+  "num_edges": 18,
+  "waypoints": [
+    {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 0.0
+    },
+    {
+      "x_m": -17.75,
+      "y_m": 0.125,
+      "yaw_deg": 179.597
+    },
+    {
+      "x_m": -17.729051,
+      "y_m": 2.624912,
+      "yaw_deg": 89.52
+    },
+    {
+      "x_m": -17.375,
+      "y_m": 44.875,
+      "yaw_deg": 89.52
+    },
+    {
+      "x_m": -19.874071,
+      "y_m": 44.943156,
+      "yaw_deg": 178.438
+    },
+    {
+      "x_m": -44.875,
+      "y_m": 45.625,
+      "yaw_deg": 178.438
+    },
+    {
+      "x_m": -42.375929,
+      "y_m": 45.556844,
+      "yaw_deg": 358.438
+    },
+    {
+      "x_m": -17.375,
+      "y_m": 44.875,
+      "yaw_deg": 358.438
+    },
+    {
+      "x_m": 41.625,
+      "y_m": 44.625,
+      "yaw_deg": 359.757
+    },
+    {
+      "x_m": 105.7917,
+      "y_m": 44.2917,
+      "yaw_deg": 359.702
+    },
+    {
+      "x_m": 116.375,
+      "y_m": 42.125,
+      "yaw_deg": 348.43
+    },
+    {
+      "x_m": 116.370032,
+      "y_m": 39.625005,
+      "yaw_deg": 269.886
+    },
+    {
+      "x_m": 116.2917,
+      "y_m": 0.2083,
+      "yaw_deg": 269.886
+    },
+    {
+      "x_m": 113.791795,
+      "y_m": 0.186476,
+      "yaw_deg": 180.5
+    },
+    {
+      "x_m": 106.75,
+      "y_m": 0.125,
+      "yaw_deg": 180.5
+    },
+    {
+      "x_m": 106.695769,
+      "y_m": 2.624412,
+      "yaw_deg": 91.243
+    },
+    {
+      "x_m": 105.7917,
+      "y_m": 44.2917,
+      "yaw_deg": 91.243
+    },
+    {
+      "x_m": 108.240899,
+      "y_m": 43.79028,
+      "yaw_deg": -11.57
+    },
+    {
+      "x_m": 116.375,
+      "y_m": 42.125,
+      "yaw_deg": -11.57
+    },
+    {
+      "x_m": 116.370032,
+      "y_m": 39.625005,
+      "yaw_deg": -90.114
+    },
+    {
+      "x_m": 116.2917,
+      "y_m": 0.2083,
+      "yaw_deg": -90.114
+    },
+    {
+      "x_m": 115.5625,
+      "y_m": -44.5625,
+      "yaw_deg": -90.933
+    },
+    {
+      "x_m": 113.0625,
+      "y_m": -44.5625,
+      "yaw_deg": -180.0
+    },
+    {
+      "x_m": 106.375,
+      "y_m": -44.5625,
+      "yaw_deg": -180.0
+    },
+    {
+      "x_m": 106.395978,
+      "y_m": -42.062588,
+      "yaw_deg": -270.481
+    },
+    {
+      "x_m": 106.75,
+      "y_m": 0.125,
+      "yaw_deg": -270.481
+    },
+    {
+      "x_m": 104.250005,
+      "y_m": 0.120183,
+      "yaw_deg": -179.89
+    },
+    {
+      "x_m": 41.875,
+      "y_m": 0.0,
+      "yaw_deg": -179.89
+    },
+    {
+      "x_m": 41.860995,
+      "y_m": 2.499961,
+      "yaw_deg": -269.679
+    },
+    {
+      "x_m": 41.625,
+      "y_m": 44.625,
+      "yaw_deg": -269.679
+    },
+    {
+      "x_m": 39.125022,
+      "y_m": 44.635593,
+      "yaw_deg": -180.243
+    },
+    {
+      "x_m": -17.375,
+      "y_m": 44.875,
+      "yaw_deg": -180.243
+    },
+    {
+      "x_m": -17.395949,
+      "y_m": 42.375088,
+      "yaw_deg": -90.48
+    },
+    {
+      "x_m": -17.75,
+      "y_m": 0.125,
+      "yaw_deg": -90.48
+    },
+    {
+      "x_m": -20.25,
+      "y_m": 0.125,
+      "yaw_deg": -180.0
+    },
+    {
+      "x_m": -44.625,
+      "y_m": 0.125,
+      "yaw_deg": -180.0
+    },
+    {
+      "x_m": -42.125,
+      "y_m": 0.125,
+      "yaw_deg": 0.0
+    },
+    {
+      "x_m": -17.75,
+      "y_m": 0.125,
+      "yaw_deg": 0.0
+    },
+    {
+      "x_m": 41.875,
+      "y_m": 0.0,
+      "yaw_deg": -0.12
+    },
+    {
+      "x_m": 41.870325,
+      "y_m": -2.499996,
+      "yaw_deg": -90.107
+    },
+    {
+      "x_m": 41.7917,
+      "y_m": -44.5417,
+      "yaw_deg": -90.107
+    },
+    {
+      "x_m": 44.2917,
+      "y_m": -44.542505,
+      "yaw_deg": -0.018
+    },
+    {
+      "x_m": 106.375,
+      "y_m": -44.5625,
+      "yaw_deg": -0.018
+    },
+    {
+      "x_m": 103.875,
+      "y_m": -44.561695,
+      "yaw_deg": 179.982
+    },
+    {
+      "x_m": 41.7917,
+      "y_m": -44.5417,
+      "yaw_deg": 179.982
+    },
+    {
+      "x_m": -17.625,
+      "y_m": -45.0625,
+      "yaw_deg": 180.502
+    },
+    {
+      "x_m": -43.625,
+      "y_m": -44.625,
+      "yaw_deg": 179.036
+    },
+    {
+      "x_m": -41.125354,
+      "y_m": -44.667061,
+      "yaw_deg": 359.036
+    },
+    {
+      "x_m": -17.625,
+      "y_m": -45.0625,
+      "yaw_deg": 359.036
+    },
+    {
+      "x_m": -17.631916,
+      "y_m": -42.56251,
+      "yaw_deg": 450.158
+    },
+    {
+      "x_m": -17.75,
+      "y_m": 0.125,
+      "yaw_deg": 450.158
+    },
+    {
+      "x_m": -15.250062,
+      "y_m": 0.107395,
+      "yaw_deg": 359.597
+    },
+    {
+      "x_m": 0.0,
+      "y_m": 0.0,
+      "yaw_deg": 359.597
+    }
+  ],
+  "waypoint_settle_seconds": [
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    0.0,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0,
+    1.5,
+    0.0
+  ],
+  "expected_length_m": 1173.203118297136,
+  "allowed_length_m": [
+    1163.203,
+    1183.203
+  ],
+  "preferred_altitude_m": 7.0,
+  "preferred_speed_mps": 2.4,
+  "hover_seconds": 8.0,
+  "takeoff_xy_m": [
+    3.0,
+    0.0
+  ],
+  "estimated_flight": {
+    "route_execution_s": 882.0,
+    "mission_s": 890.0,
+    "leg_durations_s": [
+      12,
+      6,
+      27,
+      6,
+      16,
+      6,
+      16,
+      37,
+      41,
+      7,
+      6,
+      25,
+      6,
+      6,
+      6,
+      27,
+      6,
+      6,
+      6,
+      25,
+      28,
+      6,
+      6,
+      6,
+      27,
+      6,
+      39,
+      6,
+      27,
+      6,
+      36,
+      6,
+      27,
+      6,
+      16,
+      6,
+      16,
+      38,
+      6,
+      27,
+      6,
+      39,
+      6,
+      39,
+      38,
+      17,
+      6,
+      15,
+      6,
+      27,
+      6,
+      10
+    ]
+  },
+  "world_clearance": {
+    "checked": true,
+    "world_path": "catkin_ws/src/callis_sim/worlds/callis_small_city.world",
+    "altitude_m": 7.0,
+    "model_count": 221,
+    "route_segment_count": 52,
+    "clearance_limit_m": 1.2,
+    "nearest_models": [
+      {
+        "name": "sidewalk_10",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_11",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_12",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_13",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_14",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_15",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_16",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_17",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_18",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      },
+      {
+        "name": "sidewalk_19",
+        "obstacle_type": null,
+        "x_m": 0.0,
+        "y_m": 0.0,
+        "distance_m": 0.0211
+      }
+    ],
+    "potential_warning_count": 0,
+    "potential_warnings": [],
+    "min_horizontal_clearance_m": 0.0211
+  }
+}

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>callis_uav_local_planning</name>
+  <version>0.2.0</version>
+  <description>SUPER 3D local obstacle avoidance adapter, PX4 trajectory bridge, and waypoint feeder for CALLIS low-altitude flight.</description>
+  <maintainer email="callis@example.com">callis</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>mavros_msgs</exec_depend>
+  <exec_depend>callis_sim</exec_depend>
+</package>

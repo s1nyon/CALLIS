@@ -1,0 +1,116 @@
+<launch>
+    <!-- Callis v2.0 Stage H0: M400-class UAV + 3.3.3.2 high-altitude survey sensor suite -->
+    <arg name="gui" default="true"/>
+    <arg name="rviz" default="$(arg gui)"/>
+    <arg name="world_name" default="$(find callis_sim)/worlds/callis_high_alt_corridor.world"/>
+    <arg name="sdf"/>
+    <arg name="vehicle" default="callis"/>
+    <arg name="gps" default="true"/>
+    <arg name="lidar" default="true"/>
+    <arg name="rgb" default="true"/>
+    <arg name="spawn_ugv" default="false"/>
+    <arg name="lidar_install" default="nadir_repetitive"/>
+    <arg name="rgb_install" default="nadir_1024"/>
+    <arg name="gnss_profile" default="rtk_fix"/>
+    <arg name="imu_profile" default="l2_realtime"/>
+    <arg name="uav_x" default="0.0"/>
+    <arg name="uav_y" default="0.0"/>
+    <arg name="uav_z" default="0.35"/>
+
+    <!-- Sensor extrinsics in uav/base_link (from sensor_frames.json) -->
+    <arg name="lidar_x" default="0.02"/><arg name="lidar_y" default="0.0"/><arg name="lidar_z" default="-0.18"/>
+    <arg name="lidar_roll" default="0.0"/><arg name="lidar_pitch" default="1.5707963267948966"/><arg name="lidar_yaw" default="0.0"/>
+    <arg name="rgb_x" default="0.055"/><arg name="rgb_y" default="0.0"/><arg name="rgb_z" default="-0.18"/>
+    <arg name="rgb_roll" default="0.0"/><arg name="rgb_pitch" default="1.5707963267948966"/><arg name="rgb_yaw" default="0.0"/>
+    <arg name="rgb_qx" default="-0.5"/><arg name="rgb_qy" default="0.5"/>
+    <arg name="rgb_qz" default="-0.5"/><arg name="rgb_qw" default="0.5"/>
+    <arg name="gnss_x" default="-0.18"/><arg name="gnss_y" default="0.14"/><arg name="gnss_z" default="0.15"/>
+
+    <include file="$(find px4)/launch/mavros_posix_sitl.launch">
+        <arg name="world" value="$(arg world_name)"/>
+        <arg name="vehicle" value="$(arg vehicle)"/>
+        <arg name="sdf" value="$(arg sdf)"/>
+        <arg name="gui" value="$(arg gui)"/>
+        <arg name="interactive" value="false"/>
+        <arg name="x" value="$(arg uav_x)"/>
+        <arg name="y" value="$(arg uav_y)"/>
+        <arg name="z" value="$(arg uav_z)"/>
+    </include>
+
+    <rosparam command="load"
+              file="$(find callis_sim)/config/mavros_px4.yaml"
+              ns="mavros"/>
+
+    <group if="$(arg spawn_ugv)">
+        <node pkg="tf2_ros" type="static_transform_publisher"
+              name="callis_map_to_husky_odom"
+              args="0 0 0.13227 0 0 0 callis_map odom"/>
+        <include file="$(find husky_gazebo)/launch/spawn_husky.launch">
+            <arg name="x" value="6.0"/>
+            <arg name="y" value="0.0"/>
+            <arg name="z" value="0.0"/>
+            <arg name="yaw" value="0.0"/>
+            <arg name="joystick" value="false"/>
+        </include>
+    </group>
+
+    <!-- Align PX4 local origin against Gazebo world frame (callis_map) -->
+    <node pkg="callis_sim" type="align_uav_odom.py" name="align_uav_odom" output="screen">
+        <param name="world_frame" value="callis_map"/>
+        <param name="odom_frame" value="uav/odom"/>
+        <param name="gazebo_link" value="callis::base_link"/>
+        <param name="sample_count" value="20"/>
+        <param name="stationary_duration" value="1.0"/>
+        <param name="position_tolerance" value="0.02"/>
+        <param name="angle_tolerance_deg" value="2.0"/>
+    </node>
+
+    <!-- 3.3.3.2 RTK GNSS + dual-antenna heading + independent truth pose -->
+    <node if="$(arg gps)" pkg="callis_sim" type="aerial_rtk_gnss_node.py"
+          name="aerial_rtk_gnss" output="screen">
+        <param name="sensor_frames" value="$(find callis_sim)/config/sensor_frames_high_alt.json"/>
+        <param name="profile" value="$(arg gnss_profile)"/>
+        <param name="gazebo_link" value="callis::base_link"/>
+        <param name="map_frame" value="callis_map"/>
+    </node>
+
+    <!-- 3.3.3.2 Realistic surveying-grade payload IMU (bias + random walk + Gauss-Markov attitude drift) -->
+    <node if="$(arg lidar)" pkg="callis_sim" type="aerial_payload_imu_node.py"
+          name="aerial_payload_imu" output="screen">
+        <param name="profile" value="$(arg imu_profile)"/>
+        <param name="input_topic" value="/uav/payload/imu_raw"/>
+        <param name="output_topic" value="/uav/payload/imu"/>
+    </node>
+
+    <!-- Hardware-agnostic UAV flight/telemetry bridge (PX4 SITL backend; drop-in replaceable by DJI PSDK) -->
+    <node pkg="callis_sim" type="px4_uav_bridge_node.py"
+          name="px4_uav_bridge" output="screen">
+        <param name="enable_failsafe" value="false"/>
+    </node>
+
+    <!-- Rigid payload TF tree -->
+    <node pkg="tf2_ros" type="static_transform_publisher"
+          name="callis_base_to_lidar"
+          args="$(arg lidar_x) $(arg lidar_y) $(arg lidar_z) $(arg lidar_yaw) $(arg lidar_pitch) $(arg lidar_roll) uav/base_link uav/lidar_link"/>
+    <node pkg="tf2_ros" type="static_transform_publisher"
+          name="callis_base_to_payload_imu"
+          args="$(arg lidar_x) $(arg lidar_y) $(arg lidar_z) 0 0 0 uav/base_link uav/payload_imu_link"/>
+    <node pkg="tf2_ros" type="static_transform_publisher"
+          name="callis_base_to_gnss_primary"
+          args="$(arg gnss_x) $(arg gnss_y) $(arg gnss_z) 0 0 0 uav/base_link uav/gnss_primary_link"/>
+
+    <param name="/callis/lidar_installation" value="$(arg lidar_install)"/>
+    <param name="/callis/rgb_installation" value="$(arg rgb_install)"/>
+    <param name="/callis/gnss_profile" value="$(arg gnss_profile)"/>
+
+    <rosparam if="$(arg rgb)" param="/uav/rgb/image_raw/disable_pub_plugins">[image_transport/compressedDepth]</rosparam>
+    <node if="$(arg rgb)" pkg="tf2_ros" type="static_transform_publisher"
+          name="callis_base_to_rgb_camera"
+          args="$(arg rgb_x) $(arg rgb_y) $(arg rgb_z) $(arg rgb_yaw) $(arg rgb_pitch) $(arg rgb_roll) uav/base_link uav/rgb_camera_link"/>
+    <node if="$(arg rgb)" pkg="tf2_ros" type="static_transform_publisher"
+          name="callis_rgb_camera_to_optical"
+          args="0 0 0 $(arg rgb_qx) $(arg rgb_qy) $(arg rgb_qz) $(arg rgb_qw) uav/rgb_camera_link uav/rgb_optical_frame"/>
+
+    <node if="$(arg rviz)" pkg="rviz" type="rviz" name="rviz"
+          args="-d $(find callis_sim)/config/callis.rviz" output="screen"/>
+</launch>

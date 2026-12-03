@@ -1,0 +1,60 @@
+profile: high_alt
+package_prefix: callis-high-alt-delivery
+description: "CALLIS high-alt 真实高空测绘与空地协同导航交付包（对齐 doc/source.pdf）"
+
+include_paths:
+  - LICENSE
+  - README.md
+  - AGENTS.md
+  - CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD
+  - start.sh
+  - stop.sh
+  - fly.sh
+  - docker
+  - shfiles/start.sh
+  - shfiles/start_high_alt.sh
+  - shfiles/stop.sh
+  - shfiles/enter.sh
+  - shfiles/setup_callis_airframe.sh
+  - shfiles/visualize.sh
+  - shfiles/arrange_demo_windows.py
+  - doc/high-alt
+  - doc/shared
+  - doc/assets/high_alt_hero.jpg
+  - visualization
+  - scripts/summarize_experiments.py
+  - catkin_ws/src/CMakeLists.txt
+  - catkin_ws/src/callis_sim
+  - catkin_ws/src/callis_satellite_roads
+  - catkin_ws/src/callis_uav_survey
+  - catkin_ws/src/callis_aerial_georef
+  - catkin_ws/src/callis_road_segmentation
+  - catkin_ws/src/callis_semantic_fusion_3d
+  - catkin_ws/src/livox_laser_simulation
+
+exclude_globs:
+  - "**/__pycache__/**"
+  - "**/*.pyc"
+  - "**/*.pyo"
+  - "**/.pytest_cache/**"
+  - "**/.DS_Store"
+  - "**/*.log"
+  - "visualization/rendered/**"
+  - "catkin_ws/src/callis_sim/models/callis_low_alt/**"
+  - "catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json"
+  - "catkin_ws/src/callis_sim/launch/start_low_alt.launch"
+  - "catkin_ws/src/callis_uav_survey/config/callis_7m_*"
+
+forbidden_patterns:
+  - "catkin_ws/src/callis_vlm/**"
+  - "catkin_ws/src/callis_active_recon/**"
+  - "catkin_ws/src/callis_semantic_sandbox/**"
+  - "catkin_ws/src/callis_uav_local_planning/**"
+  - "catkin_ws/src/callis_lio_mapping/**"
+  - "catkin_ws/src/callis_ground_projection_2d/**"
+  - "shfiles/start_low_alt.sh"
+  - "shfiles/build_low_alt_overlays.sh"
+  - "doc/low-alt/**"
+  - "*本科生宣讲*"
+  - "*演讲者深度技术手册*"
+  - "doc/assets/low_alt_*"

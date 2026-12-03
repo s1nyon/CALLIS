@@ -6,10 +6,11 @@ catkin_ws/.catkin_tools/
 catkin_ws/.super/
 catkin_ws/.fast_lio/
 
-# Large experiment artifacts, models, bags & rendered visualizations
+# Large experiment artifacts, models, bags, rendered visualizations & deliverables
 artifacts/*
 !artifacts/.gitignore
 visualization/rendered/
+/deliverables/
 
 # External third-party repositories, Gazebo model caches & mountpoints
 third_party/

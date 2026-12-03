@@ -1,0 +1,22 @@
+<launch>
+  <arg name="lio_topic" default="/Odometry"/>
+  <arg name="gnss_topic" default="/mavros/global_position/raw/fix"/>
+  <arg name="map_frame" default="callis_map"/>
+  <arg name="lidar_install" default="upright_tilted"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="keyframe_dist_m" default="1.8"/>
+  <arg name="synthetic_noise" default="false"/>
+
+  <node pkg="callis_lio_mapping"
+        type="lio_gnss_fusion_node.py"
+        name="callis_lio_gnss_fusion"
+        output="screen">
+    <param name="lio_topic" value="$(arg lio_topic)"/>
+    <param name="gnss_topic" value="$(arg gnss_topic)"/>
+    <param name="map_frame" value="$(arg map_frame)"/>
+    <param name="lidar_install" value="$(arg lidar_install)"/>
+    <param name="sensor_frames" value="$(arg sensor_frames)"/>
+    <param name="keyframe_dist_m" value="$(arg keyframe_dist_m)"/>
+    <param name="synthetic_noise" value="$(arg synthetic_noise)"/>
+  </node>
+</launch>

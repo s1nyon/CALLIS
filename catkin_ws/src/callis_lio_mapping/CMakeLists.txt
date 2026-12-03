@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.0.2)
+project(callis_lio_mapping)
+
+find_package(catkin REQUIRED)
+
+catkin_package()
+
+catkin_install_python(PROGRAMS
+  scripts/livox_timed_bridge.py
+  scripts/lio_gnss_fusion_node.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)

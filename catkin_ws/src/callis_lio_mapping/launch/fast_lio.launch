@@ -1,0 +1,29 @@
+<launch>
+  <arg name="config_file" default="$(find callis_lio_mapping)/config/callis_mid360.yaml"/>
+  <arg name="self_return_min_range_m" default="0.5"/>
+
+  <param name="/callis/lio_self_return_min_range_m" value="$(arg self_return_min_range_m)"/>
+
+  <!-- Convert Gazebo PointCloud2 -> livox_ros_driver/CustomMsg with synthetic per-point offset_time -->
+  <node pkg="callis_lio_mapping"
+        type="livox_timed_bridge.py"
+        name="callis_livox_timed_bridge"
+        output="screen">
+    <param name="input_topic" value="/uav/lidar/points"/>
+    <param name="output_topic" value="/uav/lidar/points_custom"/>
+    <param name="self_return_min_range_m" value="$(arg self_return_min_range_m)"/>
+    <param name="scan_period_s" value="0.1"/>
+  </node>
+
+  <!-- FAST-LIO2 front-end (built in isolated overlay catkin_ws/.fast_lio) -->
+  <group ns="fast_lio">
+    <rosparam command="load" file="$(arg config_file)"/>
+    <node pkg="fast_lio" type="fastlio_mapping" name="laserMapping" output="screen">
+      <remap from="/Odometry" to="/Odometry"/>
+      <remap from="/cloud_registered" to="/cloud_registered"/>
+      <remap from="/cloud_registered_body" to="/cloud_registered_body"/>
+      <remap from="/Laser_map" to="/Laser_map"/>
+      <remap from="/path" to="/path"/>
+    </node>
+  </group>
+</launch>

@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>callis_lio_mapping</name>
+  <version>0.2.0</version>
+  <description>FAST-LIO2 front-end bridge and asynchronous LIO+GNSS pose-graph fusion for CALLIS low-altitude mapping.</description>
+  <maintainer email="callis@example.com">callis</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>callis_sim</exec_depend>
+</package>

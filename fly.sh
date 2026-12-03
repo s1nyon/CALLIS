@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONTAINER_NAME="${1:-callis-h0-sitl}"
+CONTAINER_NAME="${1:-callis-high-alt-sitl}"
 ROUTE="${2:-/workspace/catkin_ws/src/callis_uav_survey/config/callis_m400_100m_quick_route.json}"
 shift 2 2>/dev/null || true
 
