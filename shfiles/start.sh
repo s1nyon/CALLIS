@@ -99,8 +99,21 @@ elif [[ "$mission" == "corridor" || "$mission" == "corridor_live" ]]; then
     georef_scheme="scheme_b"
     live_open_vocab=true
   fi
+elif [[ "$mission" == "western_valley" || "$mission" == "western_valley_live" ]]; then
+  world="callis_western_valley.world"
+  uav_x="0.0"
+  uav_y="0.0"
+  uav_z="0.35"
+  [[ -z "$lidar_install" ]] && lidar_install="nadir_nonrepetitive"
+  [[ -z "$survey_route" ]] && survey_route="catkin_ws/src/callis_uav_survey/config/callis_m400_105m_western_valley_route.json"
+  [[ -z "$survey_speed" ]] && survey_speed="10.0"
+  georef=true
+  georef_scheme="scheme_b"
+  if [[ "$mission" == "western_valley_live" ]]; then
+    live_open_vocab=true
+  fi
 elif [[ -n "$mission" ]]; then
-  printf 'error: unknown mission %q (supported: small_city, small_city_live, corridor, corridor_live)\n' "$mission" >&2
+  printf 'error: unknown mission %q (supported: small_city, small_city_live, corridor, corridor_live, western_valley, western_valley_live)\n' "$mission" >&2
   exit 2
 fi
 

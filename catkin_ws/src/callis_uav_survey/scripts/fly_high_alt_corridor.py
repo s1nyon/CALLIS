@@ -193,6 +193,7 @@ def main() -> int:
     parser.add_argument("--speed-mps", type=float, default=None)
     parser.add_argument("--climb-speed-mps", type=float, default=4.5)
     parser.add_argument("--bag-out", type=Path, default=None)
+    parser.add_argument("--lz4", action="store_true", help="Enable rosbag LZ4 chunk compression")
     parser.add_argument("--no-land", action="store_true")
     parser.add_argument("--max-waypoints", type=int, default=0, help="Optional cap for quick tests")
     args = parser.parse_args()
@@ -213,7 +214,7 @@ def main() -> int:
     try:
         if args.bag_out is not None:
             args.bag_out.parent.mkdir(parents=True, exist_ok=True)
-            cmd = ["rosbag", "record", "-O", str(args.bag_out)] + BAG_TOPICS
+            cmd = ["rosbag", "record"] + (["--lz4"] if args.lz4 else []) + ["-O", str(args.bag_out)] + BAG_TOPICS
             bag_proc = subprocess.Popen(cmd)
             rospy.sleep(1.5)
 

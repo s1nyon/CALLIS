@@ -136,13 +136,22 @@ def asset_class(name, uri, classes):
     text = f"{name or ''} {uri or ''}".lower()
     base = Path((uri or "").replace("model://", "")).parts[0].lower() if uri else ""
     name = (name or "").lower()
-    if "sidewalk" in name or "sidewalk" in base:
+    if "western_valley_sidewalk" in name or "sidewalk" in name or "sidewalk" in base:
         return classes["sidewalk"]
-    if any(token in base or re.search(rf"\b{token}", name) for token in ("oak_tree", "pine_tree")):
+    if "western_valley_road" in name:
+        return classes["road"]
+    if "western_valley_terrain" in name:
+        return classes["terrain"]
+    if "western_valley_helipad" in name or "helipad" in name:
+        return classes["other"]
+    if base == "callis_western_valley_env":
+        # Composite static environment model; semantic class is assigned per link.
+        return None
+    if any(token in base or re.search(rf"\b{token}", name) for token in ("oak_tree", "pine_tree", "tree_1", "tree_2")):
         return classes["vegetation"]
     if any(token in base for token in ("pickup", "hatchback", "suv", "ambulance")):
         return classes["vehicle"]
-    if any(token in base for token in ("house_", "apartment", "law_office", "thrift_shop", "salon", "fast_food", "post_office", "gas_station", "osrf_first_office")):
+    if any(token in base for token in ("house_", "apartment", "law_office", "thrift_shop", "salon", "fast_food", "post_office", "gas_station", "osrf_first_office", "fetchit_warehouse")):
         return classes["building"]
     if "asphalt" in name or "road" in base:
         return classes["road"]
@@ -591,12 +600,14 @@ class SceneBuilder:
         model_tf=parent@origin_or_pose(model)
         for link in model.findall("link"):
             link_tf=model_tf@origin_or_pose(link)
+            link_name=link.get("name","")
+            link_cid=self._class(link_name,"") if base=="callis_western_valley_env" else cid
             for visual in link.findall("visual"):
-                vclass=cid
+                vclass=link_cid
                 visual_tf=link_tf@origin_or_pose(visual)
                 geometry=visual.find("geometry")
                 self._geometry(list(geometry) if geometry is not None else [],vclass,
-                               visual_tf,f"{name}/{link.get('name')}/{visual.get('name')}",uri)
+                               visual_tf,f"{name}/{link_name}/{visual.get('name')}",uri)
         for nested in model.findall("model"):
             self._model_element(nested,model_tf)
         for include in model.findall("include"):

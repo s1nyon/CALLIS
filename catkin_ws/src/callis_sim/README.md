@@ -15,3 +15,19 @@ bash shfiles/start.sh mid360_install:=upright_tilted lidar:=true lidar_timed:=tr
 仿真 MID-360 的激光和内置 IMU 共用 `uav/lidar_link`，两者一起随支架转动。FAST-LIO 的雷达–IMU 外参保留单位旋转和零平移。相机安装和内参沿用原配置。机身外观网格包含固定的雷达外观，安装姿态以 SDF 与 TF 为准。
 
 启用 FAST-LIO 时，SITL 先等点云和 IMU 各到一条消息，再等 4 秒仿真时间才启动估计器。可用 `lio_start_delay` 调整，或用 `lio_start_delay:=0` 立即启动以做对照。直接使用建图包的 `fast_lio.launch` 回放录包时，默认立即启动。
+
+## 西部多地貌综合高空测绘场景（`callis_western_valley`，v2.0 `high-alt` 主战场景）
+
+对齐采购文件 `doc/source.pdf`（1.1 / 3.1.2 / 3.2.1 / 3.3.2.2 / 3.3.2.5 / 3.3.2.6 / 3.4.2 / 4.2），核心区 `600 m × 500 m`（含 `200 m` 外围山坡裙边），连续起伏三角网格地形（`0–18 m`）+ 4K 多地貌烘焙贴图 + 贴地多材质道路（柏油、乡村水泥、戈壁砂石、沙漠双车辙）+ 16 节点多路口路网（`~3.3 km`）+ 350+ 本地 3D 资产。
+
+```bash
+# 重新生成场景网格、贴图、world、GT 与仿地航线
+python3 catkin_ws/src/callis_sim/scripts/generate_western_valley_world.py \
+  --preview artifacts/sitl/stage_h2_western_valley_20261202/layout_preview.png
+
+# 运行场景与 GT 契约单元测试
+python3 catkin_ws/src/callis_sim/scripts/test_western_valley_world.py -v
+
+# 一键启动高空 105 m 仿地巡航 + Scheme B 定位 + 开放词汇分割 + C++17 实时三维语义融合
+bash shfiles/start.sh mission:=western_valley_live
+```

@@ -1,0 +1,2282 @@
+<?xml version="1.0" ?>
+<!-- Callis Western Valley: PX4 v1.14.4 250 Hz lockstep, 105 m AGL survey -->
+<sdf version="1.6">
+  <world name="callis_western_valley">
+    <physics name="px4_lockstep_250hz" type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>100</iters>
+          <sor>1.3</sor>
+        </solver>
+      </ode>
+    </physics>
+    <gravity>0 0 -9.8066</gravity>
+    <magnetic_field>6.0e-6 2.3e-5 -4.2e-5</magnetic_field>
+    <scene>
+      <ambient>0.72 0.72 0.72 1</ambient>
+      <background>0.78 0.86 0.95 1</background>
+      <shadows>true</shadows>
+    </scene>
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 250 0 0 0</pose>
+      <diffuse>0.90 0.90 0.88 1</diffuse>
+      <specular>0.16 0.16 0.14 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.0</linear>
+        <quadratic>0.0</quadratic>
+      </attenuation>
+      <direction>-0.45 0.15 -0.85</direction>
+    </light>
+    <include>
+      <name>callis_western_valley_env</name>
+      <uri>model://callis_western_valley_env</uri>
+      <pose>0 0 0 0 0 0</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_apartment_001</name>
+      <uri>model://apartment</uri>
+      <pose>-62.0000 -112.0000 -0.0841 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_apartment_002</name>
+      <uri>model://apartment</uri>
+      <pose>-22.0000 -112.0000 -0.0773 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_osrf_first_office_001</name>
+      <uri>model://osrf_first_office</uri>
+      <pose>12.0000 -115.0000 -0.0697 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_gas_station_001</name>
+      <uri>model://gas_station</uri>
+      <pose>-126.0000 -115.0000 -0.0676 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fast_food_001</name>
+      <uri>model://fast_food</uri>
+      <pose>-126.0000 -2.0000 0.2699 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_post_office_001</name>
+      <uri>model://post_office</uri>
+      <pose>-58.0000 -12.0000 0.1574 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_law_office_001</name>
+      <uri>model://law_office</uri>
+      <pose>-58.0000 22.0000 0.3573 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_salon_001</name>
+      <uri>model://salon</uri>
+      <pose>-36.0000 28.0000 0.1128 0 0 -1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_thrift_shop_001</name>
+      <uri>model://thrift_shop</uri>
+      <pose>22.0000 -25.0000 -0.0973 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_1_001</name>
+      <uri>model://house_1</uri>
+      <pose>-60.0000 86.0000 1.1314 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_2_001</name>
+      <uri>model://house_2</uri>
+      <pose>-22.0000 86.0000 1.2032 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_3_001</name>
+      <uri>model://house_3</uri>
+      <pose>14.0000 86.0000 1.2779 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_1_002</name>
+      <uri>model://house_1</uri>
+      <pose>-125.0000 88.0000 1.0087 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_law_office_002</name>
+      <uri>model://law_office</uri>
+      <pose>72.0000 -120.0000 0.0366 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_salon_002</name>
+      <uri>model://salon</uri>
+      <pose>72.0000 -95.0000 0.1662 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_2_002</name>
+      <uri>model://house_2</uri>
+      <pose>-62.0000 -148.0000 -0.1828 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_house_3_002</name>
+      <uri>model://house_3</uri>
+      <pose>-22.0000 -148.0000 -0.2200 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_post_office_002</name>
+      <uri>model://post_office</uri>
+      <pose>16.0000 -148.0000 -0.1500 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_gazebo_001</name>
+      <uri>model://gazebo</uri>
+      <pose>-26.0000 -24.0000 -0.0931 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fountain_001</name>
+      <uri>model://fountain</uri>
+      <pose>16.0000 22.0000 -0.0910 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_brick_wall_hole_1_001</name>
+      <uri>model://brick_wall_hole_1</uri>
+      <pose>-114.0000 -150.0000 -0.0071 0 0 0.150000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_brick_wall_hole_2_001</name>
+      <uri>model://brick_wall_hole_2</uri>
+      <pose>-122.0000 -144.0000 0.0044 0 0 1.450000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_brick_wall_3_001</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>-114.0000 -138.0000 -0.0195 0 0 -0.200000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_wall_debris_001</name>
+      <uri>model://wall_debris</uri>
+      <pose>-110.0000 -146.0000 0.1227 0 0 0.400000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_wall_debris_002</name>
+      <uri>model://wall_debris</uri>
+      <pose>-118.0000 -148.0000 0.1387 0 0 1.200000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_ambulance_001</name>
+      <uri>model://ambulance</uri>
+      <pose>-102.0000 -146.0000 0.0862 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_ambulance_002</name>
+      <uri>model://ambulance</uri>
+      <pose>-102.0000 -134.0000 0.0833 0 0 0.150000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_ambulance_003</name>
+      <uri>model://ambulance</uri>
+      <pose>16.0000 -4.0000 -0.0200 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pickup_001</name>
+      <uri>model://pickup</uri>
+      <pose>-38.0000 -72.0000 0.2319 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_suv_001</name>
+      <uri>model://suv</uri>
+      <pose>-12.0000 -72.0000 0.2874 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_hatchback_blue_001</name>
+      <uri>model://hatchback_blue</uri>
+      <pose>26.0000 38.0000 0.3495 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_hatchback_red_001</name>
+      <uri>model://hatchback_red</uri>
+      <pose>-76.0000 -92.0000 0.0929 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_hatchback_001</name>
+      <uri>model://hatchback</uri>
+      <pose>-76.0000 18.0000 0.5386 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_suv_002</name>
+      <uri>model://suv</uri>
+      <pose>32.0000 -140.0000 0.0130 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_001</name>
+      <uri>model://stop_light_post</uri>
+      <pose>-82.8000 -167.8000 -0.0070 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_lamp_post_001</name>
+      <uri>model://lamp_post</uri>
+      <pose>-97.5000 -182.5000 0.0345 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_001</name>
+      <uri>model://stop_sign</uri>
+      <pose>-83.0000 -182.0000 0.0236 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_001</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>-97.0000 -168.0000 0.0736 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_002</name>
+      <uri>model://stop_light_post</uri>
+      <pose>52.2000 -167.8000 -0.0800 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_lamp_post_002</name>
+      <uri>model://lamp_post</uri>
+      <pose>37.5000 -182.5000 -0.0800 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_002</name>
+      <uri>model://stop_sign</uri>
+      <pose>52.0000 -182.0000 -0.0500 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_002</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>38.0000 -168.0000 -0.0200 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_003</name>
+      <uri>model://stop_light_post</uri>
+      <pose>-82.8000 -47.8000 0.0828 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_lamp_post_003</name>
+      <uri>model://lamp_post</uri>
+      <pose>-97.5000 -62.5000 0.0485 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_003</name>
+      <uri>model://stop_sign</uri>
+      <pose>-83.0000 -62.0000 0.0798 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_003</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>-97.0000 -48.0000 0.1044 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_004</name>
+      <uri>model://stop_light_post</uri>
+      <pose>52.2000 -47.8000 0.4215 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_lamp_post_004</name>
+      <uri>model://lamp_post</uri>
+      <pose>37.5000 -62.5000 0.4019 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_004</name>
+      <uri>model://stop_sign</uri>
+      <pose>52.0000 -62.0000 0.4345 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_004</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>38.0000 -48.0000 0.4814 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_005</name>
+      <uri>model://stop_light_post</uri>
+      <pose>-82.8000 62.2000 0.8177 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_005</name>
+      <uri>model://stop_sign</uri>
+      <pose>-83.0000 48.0000 0.7242 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_005</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>-97.0000 62.0000 0.8622 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_light_post_006</name>
+      <uri>model://stop_light_post</uri>
+      <pose>52.2000 62.2000 1.1109 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_lamp_post_005</name>
+      <uri>model://lamp_post</uri>
+      <pose>37.5000 47.5000 0.8820 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_stop_sign_006</name>
+      <uri>model://stop_sign</uri>
+      <pose>52.0000 48.0000 0.9243 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_fire_hydrant_006</name>
+      <uri>model://fire_hydrant</uri>
+      <pose>38.0000 62.0000 0.9887 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_1_003</name>
+      <uri>model://house_1</uri>
+      <pose>96.0000 -92.0000 0.2912 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_2_003</name>
+      <uri>model://house_2</uri>
+      <pose>126.0000 -95.0000 0.7019 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_3_003</name>
+      <uri>model://house_3</uri>
+      <pose>175.0000 -95.0000 1.5703 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_2_004</name>
+      <uri>model://house_2</uri>
+      <pose>102.0000 -138.0000 0.0570 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_1_004</name>
+      <uri>model://house_1</uri>
+      <pose>152.0000 -142.0000 0.5469 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_3_004</name>
+      <uri>model://house_3</uri>
+      <pose>192.0000 -142.0000 0.8114 0 0 -1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_2_005</name>
+      <uri>model://house_2</uri>
+      <pose>95.0000 -15.0000 1.0044 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_3_005</name>
+      <uri>model://house_3</uri>
+      <pose>122.0000 18.0000 2.3957 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_1_005</name>
+      <uri>model://house_1</uri>
+      <pose>185.0000 -12.0000 4.0333 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_2_006</name>
+      <uri>model://house_2</uri>
+      <pose>185.0000 22.0000 5.6353 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_3_006</name>
+      <uri>model://house_3</uri>
+      <pose>112.0000 -206.0000 -0.2200 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_house_1_006</name>
+      <uri>model://house_1</uri>
+      <pose>168.0000 -206.0000 -0.2200 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_post_office_003</name>
+      <uri>model://post_office</uri>
+      <pose>125.0000 -26.0000 1.7216 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_brick_wall_3_002</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>96.0000 -106.0000 0.2653 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_brick_wall_3_003</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>152.0000 -128.0000 0.8107 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_brick_wall_3_004</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>185.0000 -26.0000 3.5619 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pickup_002</name>
+      <uri>model://pickup</uri>
+      <pose>112.0000 -72.0000 0.8951 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pickup_003</name>
+      <uri>model://pickup</uri>
+      <pose>166.0000 -72.0000 2.0227 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_suv_003</name>
+      <uri>model://suv</uri>
+      <pose>135.0000 36.0000 3.7406 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_hatchback_002</name>
+      <uri>model://hatchback</uri>
+      <pose>198.0000 -162.0000 0.5844 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pickup_004</name>
+      <uri>model://pickup</uri>
+      <pose>218.0000 -82.0000 2.4289 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_gas_station_002</name>
+      <uri>model://gas_station</uri>
+      <pose>-142.0000 148.0000 3.9377 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_osrf_first_office_002</name>
+      <uri>model://osrf_first_office</uri>
+      <pose>-28.0000 145.0000 4.2704 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_house_3_007</name>
+      <uri>model://house_3</uri>
+      <pose>-108.0000 146.0000 3.7855 0 0 3.141593</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_house_2_007</name>
+      <uri>model://house_2</uri>
+      <pose>-15.0000 222.0000 7.1820 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_house_3_008</name>
+      <uri>model://house_3</uri>
+      <pose>-165.0000 218.0000 6.5619 0 0 0.150000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_brick_wall_3_005</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>-132.0000 130.0000 2.8778 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_brick_wall_3_006</name>
+      <uri>model://brick_wall_3</uri>
+      <pose>-152.0000 130.0000 3.0887 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pickup_005</name>
+      <uri>model://pickup</uri>
+      <pose>-122.0000 174.0000 5.5350 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_suv_004</name>
+      <uri>model://suv</uri>
+      <pose>-48.0000 172.0000 5.7962 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_suv_005</name>
+      <uri>model://suv</uri>
+      <pose>-98.0000 108.0000 2.0110 0 0 0.100000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pickup_006</name>
+      <uri>model://pickup</uri>
+      <pose>-182.0000 42.0000 1.4887 0 0 -0.600000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_telephone_pole_001</name>
+      <uri>model://telephone_pole</uri>
+      <pose>-120.0000 198.0000 6.1427 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_telephone_pole_002</name>
+      <uri>model://telephone_pole</uri>
+      <pose>-40.0000 200.0000 6.5445 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_telephone_pole_003</name>
+      <uri>model://telephone_pole</uri>
+      <pose>30.0000 208.0000 8.1690 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_radio_tower_001</name>
+      <uri>model://radio_tower</uri>
+      <pose>192.0000 145.0000 12.6172 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_house_3_009</name>
+      <uri>model://house_3</uri>
+      <pose>168.0000 118.0000 9.5237 0 0 -0.400000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_house_2_008</name>
+      <uri>model://house_2</uri>
+      <pose>116.0000 222.0000 11.2965 0 0 0.200000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_house_3_010</name>
+      <uri>model://house_3</uri>
+      <pose>252.0000 145.0000 13.2861 0 0 1.300000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_suv_006</name>
+      <uri>model://suv</uri>
+      <pose>156.0000 118.0000 8.0345 0 0 0.200000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_house_3_011</name>
+      <uri>model://house_3</uri>
+      <pose>-188.0000 -96.0000 0.7475 0 0 0.300000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_house_2_009</name>
+      <uri>model://house_2</uri>
+      <pose>-188.0000 -210.0000 0.9019 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_brick_wall_2_001</name>
+      <uri>model://brick_wall_2</uri>
+      <pose>-206.0000 -82.0000 1.3924 0 0 0.200000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_brick_wall_2_002</name>
+      <uri>model://brick_wall_2</uri>
+      <pose>-214.0000 -86.0000 1.6094 0 0 1.600000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pickup_007</name>
+      <uri>model://pickup</uri>
+      <pose>-228.0000 -76.0000 2.0783 0 0 0.100000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_suv_007</name>
+      <uri>model://suv</uri>
+      <pose>-228.0000 22.0000 2.6540 0 0 -0.150000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pickup_008</name>
+      <uri>model://pickup</uri>
+      <pose>-180.0000 -162.0000 1.0742 0 0 1.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_suv_008</name>
+      <uri>model://suv</uri>
+      <pose>-224.0000 118.0000 3.9952 0 0 0.250000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_telephone_pole_004</name>
+      <uri>model://telephone_pole</uri>
+      <pose>-260.0000 -90.0000 1.6752 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_telephone_pole_005</name>
+      <uri>model://telephone_pole</uri>
+      <pose>-260.0000 10.0000 3.0468 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_telephone_pole_006</name>
+      <uri>model://telephone_pole</uri>
+      <pose>-260.0000 110.0000 3.7497 0 0 0.000000</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_001</name>
+      <uri>model://pine_tree</uri>
+      <pose>180.0641 149.4206 12.1973 0 0 4.849974</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_001</name>
+      <uri>model://oak_tree</uri>
+      <pose>276.9041 125.4188 12.2007 0 0 3.681580</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_002</name>
+      <uri>model://oak_tree</uri>
+      <pose>289.6488 92.2001 10.2442 0 0 5.255569</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_002</name>
+      <uri>model://pine_tree</uri>
+      <pose>202.5197 222.7874 12.9728 0 0 0.317755</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_003</name>
+      <uri>model://pine_tree</uri>
+      <pose>217.5312 80.0582 10.5781 0 0 4.561446</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_004</name>
+      <uri>model://pine_tree</uri>
+      <pose>123.0600 86.6737 3.9349 0 0 4.566838</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_005</name>
+      <uri>model://pine_tree</uri>
+      <pose>261.7879 97.9733 11.1644 0 0 1.798218</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_006</name>
+      <uri>model://pine_tree</uri>
+      <pose>80.3865 133.7901 4.5750 0 0 0.232506</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_003</name>
+      <uri>model://oak_tree</uri>
+      <pose>266.8657 152.0156 13.2988 0 0 1.517279</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_007</name>
+      <uri>model://pine_tree</uri>
+      <pose>164.5665 84.4481 7.3370 0 0 4.329704</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_008</name>
+      <uri>model://pine_tree</uri>
+      <pose>72.6366 151.4239 5.8646 0 0 1.376125</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_009</name>
+      <uri>model://pine_tree</uri>
+      <pose>113.7925 100.5281 3.9082 0 0 5.251179</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_004</name>
+      <uri>model://oak_tree</uri>
+      <pose>93.8761 234.3859 10.4027 0 0 5.606258</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_010</name>
+      <uri>model://pine_tree</uri>
+      <pose>160.4032 169.3183 11.8965 0 0 2.963481</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_011</name>
+      <uri>model://pine_tree</uri>
+      <pose>133.4095 179.9732 10.9077 0 0 3.750686</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_012</name>
+      <uri>model://pine_tree</uri>
+      <pose>200.5297 132.4159 12.5653 0 0 6.210213</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_013</name>
+      <uri>model://pine_tree</uri>
+      <pose>86.3528 230.6178 10.2282 0 0 4.220047</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_014</name>
+      <uri>model://pine_tree</uri>
+      <pose>202.1540 92.0645 10.5240 0 0 4.001274</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_015</name>
+      <uri>model://pine_tree</uri>
+      <pose>148.8828 169.7775 11.2351 0 0 1.703444</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_005</name>
+      <uri>model://oak_tree</uri>
+      <pose>144.7646 216.4495 12.1682 0 0 0.216997</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_006</name>
+      <uri>model://oak_tree</uri>
+      <pose>116.1133 210.6587 11.2041 0 0 5.100150</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_016</name>
+      <uri>model://pine_tree</uri>
+      <pose>254.3012 85.1108 10.5398 0 0 1.820156</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_007</name>
+      <uri>model://oak_tree</uri>
+      <pose>170.0958 62.0118 6.7764 0 0 5.927019</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_008</name>
+      <uri>model://oak_tree</uri>
+      <pose>73.3807 90.1977 1.7234 0 0 1.388392</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_017</name>
+      <uri>model://pine_tree</uri>
+      <pose>104.8179 223.7310 10.9534 0 0 3.926986</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_018</name>
+      <uri>model://pine_tree</uri>
+      <pose>79.4829 226.2883 10.0647 0 0 0.515652</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_019</name>
+      <uri>model://pine_tree</uri>
+      <pose>247.1302 205.1233 13.5580 0 0 1.240814</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_020</name>
+      <uri>model://pine_tree</uri>
+      <pose>207.2645 127.2667 12.7153 0 0 5.150835</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_021</name>
+      <uri>model://pine_tree</uri>
+      <pose>165.7870 145.8598 11.0441 0 0 2.669840</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_009</name>
+      <uri>model://oak_tree</uri>
+      <pose>194.0738 88.5615 9.8550 0 0 3.570796</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_022</name>
+      <uri>model://pine_tree</uri>
+      <pose>168.8234 190.7593 12.8072 0 0 0.952032</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_023</name>
+      <uri>model://pine_tree</uri>
+      <pose>288.3345 208.1374 13.3098 0 0 1.933310</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_010</name>
+      <uri>model://oak_tree</uri>
+      <pose>53.1527 155.1438 5.8379 0 0 3.754397</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_024</name>
+      <uri>model://pine_tree</uri>
+      <pose>265.6128 203.3984 13.5490 0 0 0.774956</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_025</name>
+      <uri>model://pine_tree</uri>
+      <pose>225.8052 197.9289 13.5710 0 0 5.187280</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_011</name>
+      <uri>model://oak_tree</uri>
+      <pose>253.9081 209.2494 13.4927 0 0 0.808330</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_026</name>
+      <uri>model://pine_tree</uri>
+      <pose>198.9572 82.5720 9.7861 0 0 3.112863</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_027</name>
+      <uri>model://pine_tree</uri>
+      <pose>237.3904 155.1626 13.5796 0 0 0.096595</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_028</name>
+      <uri>model://pine_tree</uri>
+      <pose>107.0023 161.2751 8.7781 0 0 2.521730</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_029</name>
+      <uri>model://pine_tree</uri>
+      <pose>93.8221 163.9992 7.6898 0 0 2.278424</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_030</name>
+      <uri>model://pine_tree</uri>
+      <pose>84.0719 131.0284 4.4666 0 0 4.802303</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_012</name>
+      <uri>model://oak_tree</uri>
+      <pose>68.6610 238.6728 9.4276 0 0 1.367499</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_031</name>
+      <uri>model://pine_tree</uri>
+      <pose>166.4352 215.2058 12.6088 0 0 1.796402</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_032</name>
+      <uri>model://pine_tree</uri>
+      <pose>208.0362 236.0018 12.7284 0 0 5.354725</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_033</name>
+      <uri>model://pine_tree</uri>
+      <pose>121.9591 109.8436 5.0244 0 0 1.414872</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_034</name>
+      <uri>model://pine_tree</uri>
+      <pose>175.3254 208.3821 12.8204 0 0 4.917437</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_035</name>
+      <uri>model://pine_tree</uri>
+      <pose>167.7714 89.7835 7.8960 0 0 4.761197</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_013</name>
+      <uri>model://oak_tree</uri>
+      <pose>65.5194 116.5452 3.0111 0 0 0.770624</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_036</name>
+      <uri>model://pine_tree</uri>
+      <pose>242.1387 80.9528 10.2381 0 0 4.493561</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_037</name>
+      <uri>model://pine_tree</uri>
+      <pose>156.0836 173.1381 11.8221 0 0 1.198246</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_038</name>
+      <uri>model://pine_tree</uri>
+      <pose>231.6574 150.0018 13.4690 0 0 0.211527</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_014</name>
+      <uri>model://oak_tree</uri>
+      <pose>52.5735 171.4730 7.1010 0 0 3.648575</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_039</name>
+      <uri>model://pine_tree</uri>
+      <pose>79.9320 93.7605 2.0018 0 0 0.290657</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_040</name>
+      <uri>model://pine_tree</uri>
+      <pose>57.2554 120.7746 3.2238 0 0 5.119182</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_015</name>
+      <uri>model://oak_tree</uri>
+      <pose>96.4553 95.6070 2.6772 0 0 2.878371</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_041</name>
+      <uri>model://pine_tree</uri>
+      <pose>285.1473 156.7474 13.0579 0 0 6.053283</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_042</name>
+      <uri>model://pine_tree</uri>
+      <pose>81.4239 79.8400 1.5684 0 0 3.327839</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_016</name>
+      <uri>model://oak_tree</uri>
+      <pose>71.0849 176.0292 7.8603 0 0 0.401792</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_043</name>
+      <uri>model://pine_tree</uri>
+      <pose>127.0285 76.3282 3.8809 0 0 0.246440</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_017</name>
+      <uri>model://oak_tree</uri>
+      <pose>243.5649 75.0114 9.8430 0 0 5.169500</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_018</name>
+      <uri>model://oak_tree</uri>
+      <pose>111.2830 73.8490 2.7465 0 0 1.101880</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_044</name>
+      <uri>model://pine_tree</uri>
+      <pose>172.8322 178.7218 12.7737 0 0 5.772186</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_045</name>
+      <uri>model://pine_tree</uri>
+      <pose>257.6461 115.6260 12.1423 0 0 2.723710</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_046</name>
+      <uri>model://pine_tree</uri>
+      <pose>98.6693 130.8181 5.0536 0 0 0.858740</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_047</name>
+      <uri>model://pine_tree</uri>
+      <pose>232.8445 139.5437 13.2439 0 0 0.961176</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_048</name>
+      <uri>model://pine_tree</uri>
+      <pose>88.9229 66.4891 1.5406 0 0 4.801165</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_049</name>
+      <uri>model://pine_tree</uri>
+      <pose>231.0846 244.4413 12.6264 0 0 5.486286</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_050</name>
+      <uri>model://pine_tree</uri>
+      <pose>206.5978 197.7013 13.3808 0 0 1.628895</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_051</name>
+      <uri>model://pine_tree</uri>
+      <pose>84.5634 170.9734 7.8816 0 0 3.430440</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_019</name>
+      <uri>model://oak_tree</uri>
+      <pose>174.3764 74.7459 7.6810 0 0 3.070438</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_052</name>
+      <uri>model://pine_tree</uri>
+      <pose>255.6019 239.8395 12.7918 0 0 3.037001</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_053</name>
+      <uri>model://pine_tree</uri>
+      <pose>214.5662 221.3944 13.1057 0 0 0.904208</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_054</name>
+      <uri>model://pine_tree</uri>
+      <pose>283.9165 137.2291 12.4943 0 0 0.208932</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_055</name>
+      <uri>model://pine_tree</uri>
+      <pose>227.4184 193.9422 13.6248 0 0 1.640627</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_056</name>
+      <uri>model://pine_tree</uri>
+      <pose>82.8812 209.8418 9.9802 0 0 1.216407</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_057</name>
+      <uri>model://pine_tree</uri>
+      <pose>221.6114 221.9787 13.1426 0 0 1.161906</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_020</name>
+      <uri>model://oak_tree</uri>
+      <pose>80.4420 204.1348 9.4523 0 0 4.259653</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_021</name>
+      <uri>model://oak_tree</uri>
+      <pose>106.7075 99.0890 3.3873 0 0 0.648749</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_022</name>
+      <uri>model://oak_tree</uri>
+      <pose>229.1768 125.2523 12.7674 0 0 6.117129</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_058</name>
+      <uri>model://pine_tree</uri>
+      <pose>160.2129 152.7371 11.0289 0 0 5.328009</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_023</name>
+      <uri>model://oak_tree</uri>
+      <pose>260.5286 188.0752 13.7046 0 0 1.081166</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_024</name>
+      <uri>model://oak_tree</uri>
+      <pose>240.1468 191.7021 13.7056 0 0 2.117241</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_025</name>
+      <uri>model://oak_tree</uri>
+      <pose>252.5376 71.1009 9.6428 0 0 6.199341</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_059</name>
+      <uri>model://pine_tree</uri>
+      <pose>258.1247 224.8131 13.1757 0 0 0.106465</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_060</name>
+      <uri>model://pine_tree</uri>
+      <pose>220.3162 212.8680 13.3103 0 0 5.459526</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_061</name>
+      <uri>model://pine_tree</uri>
+      <pose>72.0824 123.0633 3.5526 0 0 5.437006</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_026</name>
+      <uri>model://oak_tree</uri>
+      <pose>240.8385 163.5857 13.6933 0 0 5.904572</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_062</name>
+      <uri>model://pine_tree</uri>
+      <pose>119.4859 124.2669 5.8218 0 0 1.520587</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_063</name>
+      <uri>model://pine_tree</uri>
+      <pose>160.2248 79.4182 6.2742 0 0 4.962282</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_064</name>
+      <uri>model://pine_tree</uri>
+      <pose>215.6382 160.8864 13.5695 0 0 2.077711</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_065</name>
+      <uri>model://pine_tree</uri>
+      <pose>191.5126 127.4836 11.8746 0 0 4.363024</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_066</name>
+      <uri>model://pine_tree</uri>
+      <pose>180.3424 184.3235 13.0659 0 0 4.493868</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_027</name>
+      <uri>model://oak_tree</uri>
+      <pose>180.7591 230.4979 12.5661 0 0 2.115594</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_028</name>
+      <uri>model://oak_tree</uri>
+      <pose>159.2826 196.1240 12.5688 0 0 2.193953</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_067</name>
+      <uri>model://pine_tree</uri>
+      <pose>112.0913 64.7402 2.5460 0 0 2.538992</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_068</name>
+      <uri>model://pine_tree</uri>
+      <pose>155.3507 88.4422 6.0738 0 0 4.937757</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_069</name>
+      <uri>model://pine_tree</uri>
+      <pose>77.9041 147.0775 5.6229 0 0 2.355940</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_070</name>
+      <uri>model://pine_tree</uri>
+      <pose>188.3807 120.8368 11.3254 0 0 5.584684</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_071</name>
+      <uri>model://pine_tree</uri>
+      <pose>100.9796 224.1956 10.8239 0 0 4.959140</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_029</name>
+      <uri>model://oak_tree</uri>
+      <pose>185.3449 161.2800 12.8791 0 0 2.035673</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_072</name>
+      <uri>model://pine_tree</uri>
+      <pose>203.5075 67.0050 9.0693 0 0 6.029773</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_073</name>
+      <uri>model://pine_tree</uri>
+      <pose>260.5404 121.6956 12.3714 0 0 3.714554</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_074</name>
+      <uri>model://pine_tree</uri>
+      <pose>206.7943 220.2097 13.0631 0 0 0.491616</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_075</name>
+      <uri>model://pine_tree</uri>
+      <pose>51.1821 120.2209 3.1363 0 0 3.731846</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_030</name>
+      <uri>model://oak_tree</uri>
+      <pose>203.5156 118.9834 12.1916 0 0 4.249142</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_076</name>
+      <uri>model://pine_tree</uri>
+      <pose>179.1119 188.3666 13.0418 0 0 2.889446</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_077</name>
+      <uri>model://pine_tree</uri>
+      <pose>189.6106 169.7426 13.1684 0 0 1.608908</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_031</name>
+      <uri>model://oak_tree</uri>
+      <pose>273.6091 188.6815 13.6005 0 0 6.046035</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_078</name>
+      <uri>model://pine_tree</uri>
+      <pose>200.6432 213.0385 13.1229 0 0 3.778136</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_032</name>
+      <uri>model://oak_tree</uri>
+      <pose>92.4876 148.1336 6.2257 0 0 5.741159</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_079</name>
+      <uri>model://pine_tree</uri>
+      <pose>58.7487 88.5033 1.5411 0 0 5.378870</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_033</name>
+      <uri>model://oak_tree</uri>
+      <pose>69.6627 134.5628 4.3922 0 0 4.757314</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_080</name>
+      <uri>model://pine_tree</uri>
+      <pose>217.1464 164.6449 13.6194 0 0 6.148808</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_081</name>
+      <uri>model://pine_tree</uri>
+      <pose>124.0057 129.7924 6.6304 0 0 0.752127</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_082</name>
+      <uri>model://pine_tree</uri>
+      <pose>48.0622 64.7760 0.9409 0 0 0.247075</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_083</name>
+      <uri>model://pine_tree</uri>
+      <pose>260.3771 87.2649 10.5781 0 0 5.559741</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_084</name>
+      <uri>model://pine_tree</uri>
+      <pose>76.3822 111.6272 2.8630 0 0 4.677762</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_085</name>
+      <uri>model://pine_tree</uri>
+      <pose>282.6101 218.2189 13.2152 0 0 3.060455</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_086</name>
+      <uri>model://pine_tree</uri>
+      <pose>56.7880 98.0352 1.9126 0 0 3.853385</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_034</name>
+      <uri>model://oak_tree</uri>
+      <pose>122.9508 230.5527 11.3749 0 0 5.219497</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_087</name>
+      <uri>model://pine_tree</uri>
+      <pose>269.8946 240.9724 12.7390 0 0 2.837010</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_088</name>
+      <uri>model://pine_tree</uri>
+      <pose>65.8343 123.0217 3.4602 0 0 4.987624</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_089</name>
+      <uri>model://pine_tree</uri>
+      <pose>265.2649 104.4237 11.4489 0 0 3.915663</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_090</name>
+      <uri>model://pine_tree</uri>
+      <pose>103.5044 220.6008 10.9358 0 0 2.506741</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_091</name>
+      <uri>model://pine_tree</uri>
+      <pose>230.8586 180.3225 13.7061 0 0 2.571926</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_092</name>
+      <uri>model://pine_tree</uri>
+      <pose>115.6286 70.6016 2.8874 0 0 5.537436</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_035</name>
+      <uri>model://oak_tree</uri>
+      <pose>286.7093 201.6574 13.3894 0 0 5.374760</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_036</name>
+      <uri>model://oak_tree</uri>
+      <pose>53.3264 224.0611 9.1648 0 0 3.287399</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_093</name>
+      <uri>model://pine_tree</uri>
+      <pose>292.2203 176.3477 13.2497 0 0 3.248444</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_094</name>
+      <uri>model://pine_tree</uri>
+      <pose>151.3372 165.3913 11.1458 0 0 4.643925</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_095</name>
+      <uri>model://pine_tree</uri>
+      <pose>287.5517 174.9325 13.3289 0 0 3.449963</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_037</name>
+      <uri>model://oak_tree</uri>
+      <pose>281.1869 192.4788 13.5050 0 0 4.696461</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_096</name>
+      <uri>model://pine_tree</uri>
+      <pose>69.7764 221.9471 9.7514 0 0 1.229776</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_097</name>
+      <uri>model://pine_tree</uri>
+      <pose>181.1308 87.4529 8.8767 0 0 3.350555</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_038</name>
+      <uri>model://oak_tree</uri>
+      <pose>238.3743 92.6914 11.0545 0 0 1.827313</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_098</name>
+      <uri>model://pine_tree</uri>
+      <pose>161.6394 218.8165 12.4701 0 0 2.514195</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_099</name>
+      <uri>model://pine_tree</uri>
+      <pose>120.9194 174.5470 9.3017 0 0 5.817889</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_100</name>
+      <uri>model://pine_tree</uri>
+      <pose>205.7219 166.8392 13.4863 0 0 5.084426</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_101</name>
+      <uri>model://pine_tree</uri>
+      <pose>205.3987 70.8666 9.3850 0 0 3.118558</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_102</name>
+      <uri>model://pine_tree</uri>
+      <pose>122.7917 193.5563 11.2653 0 0 1.612524</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_103</name>
+      <uri>model://pine_tree</uri>
+      <pose>91.7700 87.9165 2.1588 0 0 4.242451</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_104</name>
+      <uri>model://pine_tree</uri>
+      <pose>218.2045 88.3332 11.1197 0 0 0.400580</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_105</name>
+      <uri>model://pine_tree</uri>
+      <pose>281.3655 96.9579 10.7019 0 0 0.571583</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_106</name>
+      <uri>model://pine_tree</uri>
+      <pose>176.2754 190.6655 12.9748 0 0 1.666774</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_107</name>
+      <uri>model://pine_tree</uri>
+      <pose>259.3894 136.7482 12.9731 0 0 1.693766</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_108</name>
+      <uri>model://pine_tree</uri>
+      <pose>294.5134 198.6824 13.2966 0 0 5.346039</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_109</name>
+      <uri>model://pine_tree</uri>
+      <pose>156.7457 158.1751 11.0968 0 0 2.271692</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_110</name>
+      <uri>model://pine_tree</uri>
+      <pose>273.8895 75.7024 9.6725 0 0 0.136599</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_039</name>
+      <uri>model://oak_tree</uri>
+      <pose>53.0703 127.9781 3.6964 0 0 6.055555</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_111</name>
+      <uri>model://pine_tree</uri>
+      <pose>111.2899 234.9272 10.9467 0 0 4.787693</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_112</name>
+      <uri>model://pine_tree</uri>
+      <pose>236.0506 119.3193 12.5250 0 0 2.713810</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_113</name>
+      <uri>model://pine_tree</uri>
+      <pose>187.7554 75.8834 8.7138 0 0 4.575338</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_114</name>
+      <uri>model://pine_tree</uri>
+      <pose>276.1623 160.8710 13.3315 0 0 2.818852</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_pine_tree_115</name>
+      <uri>model://pine_tree</uri>
+      <pose>123.9255 189.1021 11.0099 0 0 5.930099</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>forest_oak_tree_040</name>
+      <uri>model://oak_tree</uri>
+      <pose>291.4883 113.0623 11.2480 0 0 4.870296</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_116</name>
+      <uri>model://pine_tree</uri>
+      <pose>100.1591 -23.8281 1.0408 0 0 0.562584</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_117</name>
+      <uri>model://pine_tree</uri>
+      <pose>204.7487 -133.9215 0.9961 0 0 0.610115</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_041</name>
+      <uri>model://oak_tree</uri>
+      <pose>142.4121 -41.8414 2.0552 0 0 4.939427</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_118</name>
+      <uri>model://pine_tree</uri>
+      <pose>223.0204 -107.0396 1.4720 0 0 4.219525</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_042</name>
+      <uri>model://oak_tree</uri>
+      <pose>259.1220 -69.5775 2.4744 0 0 6.110864</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_119</name>
+      <uri>model://pine_tree</uri>
+      <pose>64.5978 -32.7535 0.4973 0 0 4.079566</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_120</name>
+      <uri>model://pine_tree</uri>
+      <pose>97.7886 -42.9799 0.7276 0 0 0.384648</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_043</name>
+      <uri>model://oak_tree</uri>
+      <pose>122.8122 -12.7064 1.8519 0 0 1.914655</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_044</name>
+      <uri>model://oak_tree</uri>
+      <pose>193.3729 -130.1175 1.0702 0 0 0.328222</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_045</name>
+      <uri>model://oak_tree</uri>
+      <pose>258.8047 16.6648 6.4863 0 0 0.646044</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_046</name>
+      <uri>model://oak_tree</uri>
+      <pose>134.3472 -209.1839 -0.2000 0 0 2.090310</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_121</name>
+      <uri>model://pine_tree</uri>
+      <pose>160.0042 39.4113 4.7283 0 0 2.473467</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_047</name>
+      <uri>model://oak_tree</uri>
+      <pose>205.0377 32.6301 7.0035 0 0 5.660388</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_048</name>
+      <uri>model://oak_tree</uri>
+      <pose>130.1800 -145.8156 0.2877 0 0 1.733686</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_049</name>
+      <uri>model://oak_tree</uri>
+      <pose>202.9000 1.6489 5.1945 0 0 2.201031</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_122</name>
+      <uri>model://pine_tree</uri>
+      <pose>190.9515 -82.0781 2.0659 0 0 5.785469</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_123</name>
+      <uri>model://pine_tree</uri>
+      <pose>249.8005 -83.5610 2.0466 0 0 4.468204</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_050</name>
+      <uri>model://oak_tree</uri>
+      <pose>108.1961 -101.5815 0.3879 0 0 5.292921</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_124</name>
+      <uri>model://pine_tree</uri>
+      <pose>77.9528 -142.1898 -0.0836 0 0 5.382409</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_051</name>
+      <uri>model://oak_tree</uri>
+      <pose>110.7861 -185.3148 -0.1341 0 0 1.877322</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_052</name>
+      <uri>model://oak_tree</uri>
+      <pose>261.5610 45.5424 7.9796 0 0 6.269556</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_125</name>
+      <uri>model://pine_tree</uri>
+      <pose>187.5156 31.4255 6.2672 0 0 0.147067</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_053</name>
+      <uri>model://oak_tree</uri>
+      <pose>176.0754 -142.2239 0.7654 0 0 4.194363</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_126</name>
+      <uri>model://pine_tree</uri>
+      <pose>80.7394 -103.3814 0.1103 0 0 2.768460</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_127</name>
+      <uri>model://pine_tree</uri>
+      <pose>234.3050 25.8926 6.9695 0 0 4.246060</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_128</name>
+      <uri>model://pine_tree</uri>
+      <pose>166.2338 -113.0155 1.1676 0 0 4.872665</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_129</name>
+      <uri>model://pine_tree</uri>
+      <pose>265.8593 22.5630 6.7356 0 0 4.206733</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_054</name>
+      <uri>model://oak_tree</uri>
+      <pose>100.3262 -4.4732 1.2756 0 0 1.366028</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_055</name>
+      <uri>model://oak_tree</uri>
+      <pose>175.4606 38.3417 6.0176 0 0 4.956240</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_056</name>
+      <uri>model://oak_tree</uri>
+      <pose>246.4398 -128.1592 0.8654 0 0 4.192263</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_130</name>
+      <uri>model://pine_tree</uri>
+      <pose>216.0288 32.4372 7.2565 0 0 1.623591</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_057</name>
+      <uri>model://oak_tree</uri>
+      <pose>77.9611 8.2592 0.9074 0 0 4.257944</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_058</name>
+      <uri>model://oak_tree</uri>
+      <pose>255.3702 -29.3755 4.1390 0 0 0.653456</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_059</name>
+      <uri>model://oak_tree</uri>
+      <pose>87.6474 1.3905 1.0253 0 0 1.274629</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_060</name>
+      <uri>model://oak_tree</uri>
+      <pose>245.6998 -188.6416 0.3420 0 0 5.878116</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_061</name>
+      <uri>model://oak_tree</uri>
+      <pose>210.6729 -143.8130 0.7476 0 0 4.271783</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_062</name>
+      <uri>model://oak_tree</uri>
+      <pose>202.1638 -218.1605 -0.0899 0 0 5.404449</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_063</name>
+      <uri>model://oak_tree</uri>
+      <pose>139.9683 -32.2563 2.1940 0 0 4.493242</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_131</name>
+      <uri>model://pine_tree</uri>
+      <pose>164.4429 -12.2783 3.2966 0 0 6.127241</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_064</name>
+      <uri>model://oak_tree</uri>
+      <pose>243.0027 -82.5079 2.1814 0 0 5.592325</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_065</name>
+      <uri>model://oak_tree</uri>
+      <pose>80.9436 -203.3756 -0.2000 0 0 3.585496</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_132</name>
+      <uri>model://pine_tree</uri>
+      <pose>244.6697 -149.4024 0.5395 0 0 4.765224</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_066</name>
+      <uri>model://oak_tree</uri>
+      <pose>191.4409 -107.7137 1.5223 0 0 5.374445</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_067</name>
+      <uri>model://oak_tree</uri>
+      <pose>185.3917 -88.8449 1.8510 0 0 0.880010</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_133</name>
+      <uri>model://pine_tree</uri>
+      <pose>136.6788 -109.2416 0.7563 0 0 1.797699</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_068</name>
+      <uri>model://oak_tree</uri>
+      <pose>84.0534 -42.4284 0.5445 0 0 3.836576</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_pine_tree_134</name>
+      <uri>model://pine_tree</uri>
+      <pose>100.9142 -63.7878 0.6936 0 0 1.108772</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>rural_oak_tree_069</name>
+      <uri>model://oak_tree</uri>
+      <pose>78.9609 24.4405 1.0346 0 0 5.377204</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_070</name>
+      <uri>model://oak_tree</uri>
+      <pose>-44.9650 44.2750 0.6170 0 0 2.305589</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_135</name>
+      <uri>model://pine_tree</uri>
+      <pose>-118.1259 -66.4284 -0.1295 0 0 3.101301</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_136</name>
+      <uri>model://pine_tree</uri>
+      <pose>-107.0713 -162.4436 -0.0638 0 0 2.950855</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_137</name>
+      <uri>model://pine_tree</uri>
+      <pose>8.3927 -161.0420 -0.2000 0 0 3.253529</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_071</name>
+      <uri>model://oak_tree</uri>
+      <pose>-132.1167 -75.5766 -0.1342 0 0 2.675695</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_138</name>
+      <uri>model://pine_tree</uri>
+      <pose>30.6622 -159.9679 -0.1998 0 0 0.146201</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_139</name>
+      <uri>model://pine_tree</uri>
+      <pose>-75.4551 -73.3614 -0.0599 0 0 0.860060</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_140</name>
+      <uri>model://pine_tree</uri>
+      <pose>-100.8192 -14.2448 0.0965 0 0 5.084258</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_072</name>
+      <uri>model://oak_tree</uri>
+      <pose>-113.7438 -72.6145 -0.1322 0 0 1.427255</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_141</name>
+      <uri>model://pine_tree</uri>
+      <pose>-69.2682 -208.0589 -0.1467 0 0 2.207118</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_073</name>
+      <uri>model://oak_tree</uri>
+      <pose>-46.5748 -209.8450 -0.1945 0 0 6.281249</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_142</name>
+      <uri>model://pine_tree</uri>
+      <pose>-73.4859 -9.7530 0.1780 0 0 0.506502</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_143</name>
+      <uri>model://pine_tree</uri>
+      <pose>-143.9101 65.2353 0.8720 0 0 5.197187</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_074</name>
+      <uri>model://oak_tree</uri>
+      <pose>-77.5577 -155.4804 -0.1209 0 0 0.565571</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_075</name>
+      <uri>model://oak_tree</uri>
+      <pose>-137.6888 -149.7553 0.0536 0 0 3.130237</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_076</name>
+      <uri>model://oak_tree</uri>
+      <pose>29.2895 28.6291 0.0593 0 0 5.665738</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_144</name>
+      <uri>model://pine_tree</uri>
+      <pose>-67.8780 3.2584 0.2394 0 0 3.718647</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_077</name>
+      <uri>model://oak_tree</uri>
+      <pose>-18.5965 30.4617 -0.1021 0 0 4.012837</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_078</name>
+      <uri>model://oak_tree</uri>
+      <pose>-5.1794 -99.9582 -0.0254 0 0 4.384203</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_145</name>
+      <uri>model://pine_tree</uri>
+      <pose>-30.3711 63.7480 0.5859 0 0 4.493576</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_079</name>
+      <uri>model://oak_tree</uri>
+      <pose>-126.4187 -209.6088 0.0127 0 0 0.661835</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_146</name>
+      <uri>model://pine_tree</uri>
+      <pose>18.0760 -189.1335 -0.2000 0 0 3.244007</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_pine_tree_147</name>
+      <uri>model://pine_tree</uri>
+      <pose>-55.8556 -138.4859 -0.1594 0 0 1.991975</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_080</name>
+      <uri>model://oak_tree</uri>
+      <pose>11.2490 35.7012 -0.0547 0 0 0.560591</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_081</name>
+      <uri>model://oak_tree</uri>
+      <pose>-18.2090 -204.8243 -0.2000 0 0 4.894178</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_082</name>
+      <uri>model://oak_tree</uri>
+      <pose>-58.5267 -197.2372 -0.1846 0 0 3.074979</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_083</name>
+      <uri>model://oak_tree</uri>
+      <pose>13.3085 -166.2940 -0.2000 0 0 2.026078</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>town_oak_tree_084</name>
+      <uri>model://oak_tree</uri>
+      <pose>26.2906 -5.7536 -0.1934 0 0 0.685475</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_148</name>
+      <uri>model://pine_tree</uri>
+      <pose>-221.7872 -119.3984 1.4340 0 0 3.648759</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_149</name>
+      <uri>model://pine_tree</uri>
+      <pose>-236.8623 148.0899 4.6156 0 0 4.605840</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_150</name>
+      <uri>model://pine_tree</uri>
+      <pose>-138.1892 25.9954 0.5237 0 0 3.114236</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_151</name>
+      <uri>model://pine_tree</uri>
+      <pose>-252.7416 -46.2058 2.3030 0 0 3.353071</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_085</name>
+      <uri>model://oak_tree</uri>
+      <pose>-248.4827 158.4669 4.6525 0 0 3.672301</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_086</name>
+      <uri>model://oak_tree</uri>
+      <pose>-98.4108 -208.7223 -0.0737 0 0 5.770271</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_152</name>
+      <uri>model://pine_tree</uri>
+      <pose>-1.3351 214.2121 7.5087 0 0 4.081313</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_153</name>
+      <uri>model://pine_tree</uri>
+      <pose>-155.0442 -73.6480 -0.0355 0 0 1.161357</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_154</name>
+      <uri>model://pine_tree</uri>
+      <pose>-217.0737 210.5361 5.8007 0 0 0.155640</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_155</name>
+      <uri>model://pine_tree</uri>
+      <pose>-149.7570 -73.0649 -0.0753 0 0 1.633495</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_087</name>
+      <uri>model://oak_tree</uri>
+      <pose>-234.8834 -105.3914 1.4641 0 0 4.649965</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_156</name>
+      <uri>model://pine_tree</uri>
+      <pose>-201.6022 146.4539 4.6153 0 0 1.183306</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_157</name>
+      <uri>model://pine_tree</uri>
+      <pose>-242.7010 -30.5718 2.4370 0 0 4.478194</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_oak_tree_088</name>
+      <uri>model://oak_tree</uri>
+      <pose>-65.7599 196.4496 6.1353 0 0 0.420380</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_158</name>
+      <uri>model://pine_tree</uri>
+      <pose>-224.3622 39.4851 2.3531 0 0 3.581391</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_159</name>
+      <uri>model://pine_tree</uri>
+      <pose>-212.7162 207.9024 5.9382 0 0 4.581455</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_oak_tree_089</name>
+      <uri>model://oak_tree</uri>
+      <pose>-58.1865 125.8661 2.9383 0 0 1.473807</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_160</name>
+      <uri>model://pine_tree</uri>
+      <pose>-36.6214 209.1867 6.8214 0 0 4.532842</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_090</name>
+      <uri>model://oak_tree</uri>
+      <pose>-273.7907 -15.4372 2.4258 0 0 0.600936</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_161</name>
+      <uri>model://pine_tree</uri>
+      <pose>-144.3042 210.7613 6.6316 0 0 4.326802</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_091</name>
+      <uri>model://oak_tree</uri>
+      <pose>-270.4203 -2.8994 2.6752 0 0 2.854092</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_162</name>
+      <uri>model://pine_tree</uri>
+      <pose>-272.7787 55.0499 3.6119 0 0 1.151370</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_163</name>
+      <uri>model://pine_tree</uri>
+      <pose>-256.3410 120.9653 3.8133 0 0 2.882835</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_164</name>
+      <uri>model://pine_tree</uri>
+      <pose>-240.7284 144.1130 4.4744 0 0 4.580558</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_092</name>
+      <uri>model://oak_tree</uri>
+      <pose>-159.0365 -163.0973 0.4145 0 0 0.899268</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_165</name>
+      <uri>model://pine_tree</uri>
+      <pose>-214.0943 -66.7067 1.6516 0 0 1.397424</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_093</name>
+      <uri>model://oak_tree</uri>
+      <pose>-278.2104 -102.8876 1.6169 0 0 1.714530</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_166</name>
+      <uri>model://pine_tree</uri>
+      <pose>-257.6300 1.2966 2.8719 0 0 1.544509</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_pine_tree_167</name>
+      <uri>model://pine_tree</uri>
+      <pose>-107.9036 210.5113 6.5617 0 0 5.556728</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_094</name>
+      <uri>model://oak_tree</uri>
+      <pose>-246.5665 -11.9517 2.6277 0 0 1.193120</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_oak_tree_095</name>
+      <uri>model://oak_tree</uri>
+      <pose>-95.7430 132.2945 3.0881 0 0 0.573087</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_pine_tree_168</name>
+      <uri>model://pine_tree</uri>
+      <pose>-262.6370 -41.6466 2.2633 0 0 5.697914</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>desert_oak_tree_096</name>
+      <uri>model://oak_tree</uri>
+      <pose>-267.3602 -138.5518 1.4068 0 0 5.896911</pose>
+      <static>true</static>
+    </include>
+    <include>
+      <name>gobi_oak_tree_097</name>
+      <uri>model://oak_tree</uri>
+      <pose>-193.7496 206.0808 6.3508 0 0 1.427533</pose>
+      <static>true</static>
+    </include>
+  </world>
+</sdf>
