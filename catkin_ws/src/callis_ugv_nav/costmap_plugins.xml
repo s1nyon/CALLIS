@@ -1,0 +1,9 @@
+<library path="lib/libcallis_semantic_costmap_layer">
+  <class name="callis_ugv_nav::SemanticCostmapLayer"
+         type="callis_ugv_nav::SemanticCostmapLayer"
+         base_class_type="costmap_2d::Layer">
+    <description>
+      Dynamic UAV 2.5D semantic traversability costmap layer for CALLIS low-alt air-ground collaborative UGV navigation.
+    </description>
+  </class>
+</library>

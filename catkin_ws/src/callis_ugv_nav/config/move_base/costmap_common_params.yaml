@@ -1,0 +1,42 @@
+# Shared Husky physical footprint & obstacle sensor setup for move_base costmaps
+footprint: [[-0.50, -0.35], [-0.50, 0.35], [0.50, 0.35], [0.50, -0.35]]
+footprint_padding: 0.03
+
+robot_base_frame: base_link
+transform_tolerance: 0.5
+map_type: costmap
+
+obstacle_layer:
+  enabled: true
+  combination_method: 1
+  track_unknown_space: false
+  obstacle_range: 14.0
+  raytrace_range: 16.0
+  observation_sources: velodyne_obstacles velodyne_clearing
+  velodyne_obstacles:
+    sensor_frame: base_link
+    data_type: PointCloud2
+    topic: /ugv/obstacles_cloud
+    marking: true
+    clearing: false
+    expected_update_rate: 1.0
+    observation_persistence: 0.0
+    min_obstacle_height: -0.2
+    max_obstacle_height: 2.2
+    inf_is_valid: false
+  velodyne_clearing:
+    sensor_frame: base_link
+    data_type: LaserScan
+    topic: /ugv/clearing_scan
+    marking: false
+    clearing: true
+    expected_update_rate: 1.0
+    observation_persistence: 0.0
+    min_obstacle_height: -0.5
+    max_obstacle_height: 2.5
+    inf_is_valid: true
+
+inflation_layer:
+  enabled: true
+  cost_scaling_factor: 4.0
+  inflation_radius: 1.25

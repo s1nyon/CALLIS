@@ -1,0 +1,50 @@
+<?xml version="1.0"?>
+<!-- Callis low-alt Husky 3D Velodyne VLP-16 accessory (GPU ray sensor for high Gazebo RTF) -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find velodyne_description)/urdf/VLP-16.urdf.xacro" />
+
+  <link name="callis_vlp16_riser_link">
+    <visual>
+      <origin xyz="0 0 0.09" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.032" length="0.18"/>
+      </geometry>
+      <material name="dark_grey">
+        <color rgba="0.2 0.2 0.2 1.0"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.09" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.032" length="0.18"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.25"/>
+      <origin xyz="0 0 0.09" rpy="0 0 0"/>
+      <inertia ixx="0.0008" ixy="0" ixz="0" iyy="0.0008" iyz="0" izz="0.0002"/>
+    </inertial>
+  </link>
+
+  <joint name="callis_vlp16_riser_joint" type="fixed">
+    <parent link="top_plate_link"/>
+    <child link="callis_vlp16_riser_link"/>
+    <origin xyz="0.0 0.0 0.0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 16-beam VLP-16 mounted 0.18 m above top_plate_link (~0.57 m above ground) using GPU raytracing -->
+  <xacro:VLP-16
+    parent="callis_vlp16_riser_link"
+    name="velodyne"
+    topic="/velodyne_points"
+    hz="10"
+    lasers="16"
+    samples="900"
+    collision_range="0.3"
+    min_range="0.5"
+    max_range="40.0"
+    noise="0.008"
+    gpu="true">
+    <origin xyz="0.0 0.0 0.18" rpy="0 0 0"/>
+  </xacro:VLP-16>
+</robot>

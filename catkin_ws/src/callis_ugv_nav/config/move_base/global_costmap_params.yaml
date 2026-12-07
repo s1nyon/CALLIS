@@ -1,0 +1,32 @@
+global_costmap:
+  global_frame: callis_map
+  robot_base_frame: base_link
+  update_frequency: 2.0
+  publish_frequency: 1.0
+  static_map: false
+  rolling_window: false
+  width: 240.0
+  height: 240.0
+  origin_x: -100.0
+  origin_y: -100.0
+  resolution: 0.20
+
+  plugins:
+    - {name: semantic_layer,  type: "callis_ugv_nav::SemanticCostmapLayer"}
+    - {name: obstacle_layer,  type: "costmap_2d::ObstacleLayer"}
+    - {name: inflation_layer, type: "costmap_2d::InflationLayer"}
+
+  semantic_layer:
+    enabled: true
+    map_topic: /callis/ugv/costmap
+    lethal_threshold: 95
+    mark_lethal: true
+    max_soft_cost: 220
+    unknown_cost_value: 140
+    traversable_scale: 2.2
+    use_maximum: true
+
+  inflation_layer:
+    enabled: true
+    cost_scaling_factor: 3.5
+    inflation_radius: 1.25

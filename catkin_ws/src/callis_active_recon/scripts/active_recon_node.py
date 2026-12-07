@@ -38,6 +38,13 @@ _DEFAULT_CLASSES_CONFIG = (
 
 _POINT_FIELD_FLOAT32 = 7
 
+# 低空空地协同：地面无人车状态 / 目标 / 指令话题。
+_UGV_STATUS_TOPIC = "/callis/ugv/status"
+_UGV_GOAL_TOPIC = "/callis/ugv/goal"
+_UGV_MISSION_TOPIC = "/callis/ugv/mission"
+_UGV_COMMAND_TOPIC = "/callis/ugv/command"
+_UGV_ALLOWED_COMMANDS = frozenset({"stop", "resume", "return_start"})
+
 # State strings used by callis_uav_local_planning/scripts/super_px4_bridge.py
 # plus a few generic spellings accepted from older bridge implementations.
 _BRIDGE_DONE_STATES = frozenset(
@@ -676,6 +683,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     goal_pub = rospy.Publisher(args.goal_topic, PoseStamped, queue_size=10)
     land_pub = rospy.Publisher(args.land_topic, Bool, queue_size=1, latch=True)
     status_pub = rospy.Publisher(args.status_topic, String, queue_size=1)
+    ugv_goal_pub = rospy.Publisher(_UGV_GOAL_TOPIC, PoseStamped, queue_size=10)
+    ugv_mission_pub = rospy.Publisher(_UGV_MISSION_TOPIC, String, queue_size=5)
+    ugv_command_pub = rospy.Publisher(_UGV_COMMAND_TOPIC, String, queue_size=5)
 
     lock = threading.Lock()
     state: Dict[str, Any] = {
@@ -684,6 +694,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "uav_pose": None,
         "bridge_ready": None,
         "bridge_done": False,
+        "ugv": None,
     }
     last_unpack_at = -float("inf")
     initial_snapshot_saved = False
@@ -756,6 +767,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 state["bridge_ready"] = ready
             state["bridge_done"] = bool(state["bridge_done"] or done)
 
+    def on_ugv_status(message: Any) -> None:
+        raw_text = str(message.data or "").strip()
+        if not raw_text:
+            return
+        try:
+            parsed = json.loads(raw_text)
+        except (TypeError, ValueError):
+            rospy.logwarn_throttle(
+                5.0, "active_recon_node: invalid /callis/ugv/status JSON"
+            )
+            return
+        if not isinstance(parsed, Mapping):
+            rospy.logwarn_throttle(
+                5.0, "active_recon_node: /callis/ugv/status must be a JSON object"
+            )
+            return
+        with lock:
+            state["ugv"] = dict(parsed)
+
     def on_mission_msg(message: Any) -> None:
         raw_text = str(message.data or "").strip()
         if not raw_text:
@@ -791,6 +821,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
     rospy.Subscriber(args.mission_topic, String, on_mission_msg, queue_size=5)
     rospy.Subscriber(args.command_topic, String, on_command_msg, queue_size=5)
+    rospy.Subscriber(_UGV_STATUS_TOPIC, String, on_ugv_status, queue_size=5)
 
     web_server = None
     web_port = int(getattr(args, "web_port", 0) or 0)
@@ -816,13 +847,87 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 _emit_json({"event": "WEB_COMMAND", **resp})
                 return resp
 
+            def _web_state_snapshot() -> Dict[str, Any]:
+                snapshot = controller.web_state_snapshot()
+                with lock:
+                    ugv = state.get("ugv")
+                    if ugv:
+                        merged = dict(snapshot) if isinstance(snapshot, Mapping) else {}
+                        merged["ugv"] = dict(ugv)
+                        return merged
+                return snapshot
+
+            def _web_on_ugv_goal(payload: Dict[str, Any]) -> Dict[str, Any]:
+                goal = payload if isinstance(payload, Mapping) else {}
+                if "mission" in goal:
+                    mission = str(goal.get("mission") or "").strip()
+                    if not mission:
+                        resp: Dict[str, Any] = {
+                            "ok": False,
+                            "error": "mission must be non-empty",
+                        }
+                    else:
+                        message = String()
+                        message.data = mission
+                        ugv_mission_pub.publish(message)
+                        resp = {"ok": True, "mission": mission}
+                else:
+                    try:
+                        x = float(goal["x"])
+                        y = float(goal["y"])
+                    except (KeyError, TypeError, ValueError):
+                        resp = {
+                            "ok": False,
+                            "error": "x/y must be finite numbers",
+                        }
+                    else:
+                        if not math.isfinite(x) or not math.isfinite(y):
+                            resp = {
+                                "ok": False,
+                                "error": "x/y must be finite numbers",
+                            }
+                        else:
+                            pose = PoseStamped()
+                            pose.header.stamp = rospy.Time.now()
+                            pose.header.frame_id = args.map_frame
+                            pose.pose.position.x = x
+                            pose.pose.position.y = y
+                            pose.pose.position.z = 0.0
+                            pose.pose.orientation.w = 1.0
+                            ugv_goal_pub.publish(pose)
+                            resp = {
+                                "ok": True,
+                                "x": x,
+                                "y": y,
+                                "frame_id": args.map_frame,
+                            }
+                _emit_json({"event": "WEB_UGV_GOAL", **resp})
+                return resp
+
+            def _web_on_ugv_command(command: str) -> Dict[str, Any]:
+                cmd = str(command or "").strip()
+                if cmd not in _UGV_ALLOWED_COMMANDS:
+                    resp: Dict[str, Any] = {
+                        "ok": False,
+                        "error": "unsupported ugv command",
+                    }
+                else:
+                    message = String()
+                    message.data = cmd
+                    ugv_command_pub.publish(message)
+                    resp = {"ok": True, "command": cmd}
+                _emit_json({"event": "WEB_UGV_COMMAND", **resp})
+                return resp
+
             web_server = web_console.WebConsoleServer(
                 output_dir=web_out_dir,
                 host="0.0.0.0",
                 port=web_port,
-                state_provider=controller.web_state_snapshot,
+                state_provider=_web_state_snapshot,
                 on_mission=_web_on_mission,
                 on_command=_web_on_command,
+                on_ugv_goal=_web_on_ugv_goal,
+                on_ugv_command=_web_on_ugv_command,
             )
             web_server.start()
             _emit_json({"event": "WEB_CONSOLE_READY", "url": web_server.url, "port": web_server.server_port})

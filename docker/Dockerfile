@@ -39,6 +39,17 @@ RUN mkdir -p /usr/share/GeographicLib && \
     test -s /usr/share/GeographicLib/geoids/egm96-5.pgm && \
     rm -f /tmp/egm96-5.tar.bz2
 
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-noetic-move-base \
+    ros-noetic-costmap-2d \
+    ros-noetic-global-planner \
+    ros-noetic-teb-local-planner \
+    ros-noetic-dwa-local-planner \
+    ros-noetic-voxel-grid \
+    ros-noetic-clear-costmap-recovery \
+    ros-noetic-rotate-recovery \
+    && rm -rf /var/lib/apt/lists/*
+
 ENV PATH="/tmp/.local/bin:${PATH}"
 
 WORKDIR /workspace

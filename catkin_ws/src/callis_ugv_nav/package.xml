@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>callis_ugv_nav</name>
+  <version>0.2.0</version>
+  <description>Low-altitude air-ground collaborative UGV semantic navigation (2.5D traversability costmap, custom costmap_2d SemanticCostmapLayer plugin, 3D VLP-16 obstacle filter, ROS move_base + TEB local planner, and legacy Pure Pursuit fallback).</description>
+  <maintainer email="dev@callis.local">callis</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+
+  <depend>roscpp</depend>
+  <depend>costmap_2d</depend>
+  <depend>pluginlib</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>tf2_ros</depend>
+
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>actionlib</exec_depend>
+  <exec_depend>actionlib_msgs</exec_depend>
+  <exec_depend>move_base</exec_depend>
+  <exec_depend>move_base_msgs</exec_depend>
+  <exec_depend>global_planner</exec_depend>
+  <exec_depend>teb_local_planner</exec_depend>
+
+  <export>
+    <costmap_2d plugin="${prefix}/costmap_plugins.xml" />
+  </export>
+</package>

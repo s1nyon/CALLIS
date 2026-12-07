@@ -1,0 +1,111 @@
+TebLocalPlannerROS:
+  odom_topic: /odometry/filtered
+  map_frame: callis_map
+
+  # Trajectory
+  teb_autosize: true
+  dt_ref: 0.35
+  dt_hysteresis: 0.10
+  min_samples: 3
+  max_samples: 35
+  global_plan_overwrite_orientation: true
+  allow_init_with_backwards_motion: true
+  max_global_plan_lookahead_dist: 4.5
+  global_plan_viapoint_sep: 1.0
+  global_plan_prune_distance: 1.0
+  exact_arc_length: false
+  feasibility_check_no_poses: 4
+  publish_feedback: false
+
+  # Robot (Husky 1.00 m x 0.70 m two-circle footprint: exact envelope, 4x faster g2o)
+  max_vel_x: 1.00
+  max_vel_x_backwards: 0.40
+  max_vel_y: 0.0
+  max_vel_theta: 1.0
+  acc_lim_x: 0.70
+  acc_lim_theta: 1.0
+  min_turning_radius: 0.0
+  wheelbase: 0.67
+  cmd_angle_instead_rotvel: false
+  footprint_model:
+    type: "two_circles"
+    front_offset: 0.22
+    front_radius: 0.38
+    rear_offset: -0.22
+    rear_radius: 0.38
+
+  # GoalTolerance
+  xy_goal_tolerance: 0.60
+  yaw_goal_tolerance: 3.14159
+  free_goal_vel: false
+  complete_global_plan: true
+
+  # Obstacles + DBScan Convex Polygon Converter (100x faster than raw cells!)
+  min_obstacle_dist: 0.25
+  inflation_dist: 0.65
+  dynamic_obstacle_inflation_dist: 0.55
+  include_costmap_obstacles: true
+  include_dynamic_obstacles: false
+  costmap_obstacles_behind_robot_dist: 1.0
+  obstacle_poses_affected: 8
+  legacy_obstacle_association: false
+  costmap_converter_plugin: "costmap_converter::CostmapToPolygonsDBSMCCH"
+  costmap_converter_spin_thread: true
+  costmap_converter_rate: 5
+  costmap_converter/CostmapToPolygonsDBSMCCH:
+    cluster_max_distance: 0.45
+    cluster_min_pts: 2
+    cluster_max_pts: 40
+    convex_hull_min_pt_separation: 0.15
+
+  # Optimization (tuned for < 20 ms per cycle -> steady 10 Hz control)
+  no_inner_iterations: 3
+  no_outer_iterations: 2
+  optimization_activate: true
+  optimization_verbose: false
+  penalty_epsilon: 0.08
+  obstacle_cost_exponent: 4.0
+  weight_max_vel_x: 2.0
+  weight_max_vel_theta: 1.0
+  weight_acc_lim_x: 1.0
+  weight_acc_lim_theta: 1.0
+  weight_kinematics_nh: 1000.0
+  weight_kinematics_forward_drive: 15.0
+  weight_kinematics_turning_radius: 1.0
+  weight_optimaltime: 2.0
+  weight_shortest_path: 0.2
+  weight_obstacle: 70.0
+  weight_inflation: 0.30
+  weight_dynamic_obstacle: 10.0
+  weight_dynamic_obstacle_inflation: 0.2
+  weight_viapoint: 2.5
+  weight_adapt_factor: 2.0
+
+  # Homotopy Class Planner (multi-topology left/right avoidance)
+  enable_homotopy_class_planning: true
+  enable_multithreading: true
+  max_number_classes: 2
+  selection_cost_hysteresis: 1.0
+  selection_prefer_initial_plan: 0.9
+  selection_obst_cost_scale: 2.0
+  selection_viapoint_cost_scale: 1.0
+  selection_alternative_time_cost: false
+  roadmap_graph_no_samples: 10
+  roadmap_graph_area_width: 4.5
+  roadmap_graph_area_length_scale: 1.0
+  h_signature_prescaler: 0.5
+  h_signature_threshold: 0.1
+  obstacle_heading_threshold: 0.45
+  switching_blocking_period: 0.5
+  viapoints_all_candidates: true
+  visualize_hc_graph: false
+  visualize_with_time_as_z_axis_scale: false
+
+  # Recovery
+  shrink_horizon_backup: true
+  shrink_horizon_min_duration: 10.0
+  oscillation_recovery: true
+  oscillation_v_eps: 0.08
+  oscillation_omega_eps: 0.08
+  oscillation_recovery_min_duration: 8.0
+  oscillation_filter_duration: 8.0

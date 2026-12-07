@@ -331,6 +331,48 @@ class WebConsoleServerTest(unittest.TestCase):
         self.assertIn("FAULT_ODOM_DIVERGED", page)
         self.assertIn("fault-reason", page)
 
+    def test_ugv_goal_and_command_routes(self) -> None:
+        # Unconfigured callbacks return 503
+        status, _, payload = self._json("POST", "/api/ugv/goal", {"x": 10.0, "y": 20.0})
+        self.assertEqual(status, 503)
+        self.assertFalse(payload["ok"])
+
+        status, _, payload = self._json("POST", "/api/ugv/command", {"command": "stop"})
+        self.assertEqual(status, 503)
+        self.assertFalse(payload["ok"])
+
+        ugv_goals = []
+        ugv_cmds = []
+        self.server.on_ugv_goal = lambda p: (ugv_goals.append(p), {"ok": True, **p})[1]
+        self.server.on_ugv_command = lambda c: (ugv_cmds.append(c), {"ok": True, "command": c})[1]
+
+        # Valid coordinate goal
+        status, _, payload = self._json("POST", "/api/ugv/goal", {"x": 42.0, "y": 44.0})
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(ugv_goals[-1], {"x": 42.0, "y": 44.0})
+
+        # Valid semantic mission goal
+        status, _, payload = self._json("POST", "/api/ugv/goal", {"mission": "东侧主路"})
+        self.assertEqual(status, 200)
+        self.assertEqual(ugv_goals[-1], {"mission": "东侧主路"})
+
+        # Invalid UGV goal (bool / empty mission)
+        status, _, _ = self._json("POST", "/api/ugv/goal", {"x": True, "y": 1.0})
+        self.assertEqual(status, 400)
+        status, _, _ = self._json("POST", "/api/ugv/goal", {"mission": "   "})
+        self.assertEqual(status, 400)
+
+        # Valid & invalid UGV commands
+        for cmd in ("stop", "resume", "return_start"):
+            status, _, payload = self._json("POST", "/api/ugv/command", {"command": cmd})
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["command"], cmd)
+        self.assertEqual(ugv_cmds, ["stop", "resume", "return_start"])
+
+        status, _, _ = self._json("POST", "/api/ugv/command", {"command": "fly_away"})
+        self.assertEqual(status, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

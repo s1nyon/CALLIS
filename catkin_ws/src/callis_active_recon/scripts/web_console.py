@@ -31,6 +31,7 @@ from urllib.parse import quote, unquote, urlsplit
 __all__ = ["WebConsoleServer", "export_trace_html"]
 
 ALLOWED_COMMANDS = frozenset({"stop_mission", "return_home"})
+ALLOWED_UGV_COMMANDS = frozenset({"stop", "resume", "return_start"})
 _ALLOWED_IMAGE_SUFFIXES = frozenset({".png", ".jpg"})
 _MAX_REQUEST_BYTES = 2 * 1024 * 1024
 _POLL_INTERVAL_MS = 1500
@@ -510,6 +511,112 @@ table.compact td.reason-cell {
   object-fit: contain;
   background: #f8fafc;
 }
+
+/* 地面无人车 · 空地协同导航 */
+.ugv-card { margin-bottom: 16px; }
+.ugv-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 820px) { .ugv-body { grid-template-columns: 1fr; } }
+.ugv-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.ugv-metric {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+}
+.ugv-metric span {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.ugv-metric b {
+  display: block;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ugv-empty {
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ugv-map {
+  display: block;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.ugv-map[hidden], .ugv-map.missing { display: none; }
+.ugv-map img {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+}
+.ugv-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.ugv-controls input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+.ugv-controls input:focus {
+  outline: 2px solid var(--blue-border);
+  border-color: var(--blue);
+}
+.ugv-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ugv-btn:hover { border-color: var(--blue); color: var(--blue); }
+.ugv-btn.primary {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+.ugv-btn.primary:hover { color: #ffffff; filter: brightness(1.04); }
+.ugv-btn.danger {
+  border-color: var(--rose-border);
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+.ugv-note {
+  min-height: 1.2em;
+  color: var(--muted);
+  font-size: 12px;
+}
 </style>
 </head>
 <body>
@@ -537,6 +644,34 @@ table.compact td.reason-cell {
   </div>
 
   <div id="report-wrap"></div>
+
+  <section class="card ugv-card" id="ugv-card">
+    <div class="card-head">
+      <h2>地面无人车 · 空地协同导航</h2>
+      <span class="card-sub" id="ugv-sub">等待车端状态</span>
+    </div>
+    <div class="ugv-body">
+      <div>
+        <div id="ugv-status" class="ugv-status">
+          <div class="ugv-empty">暂无地面无人车状态，等待车端上报…</div>
+        </div>
+        <div class="ugv-controls">
+          <input id="ugv-goal-input" type="text" autocomplete="off"
+                 placeholder="坐标 42,44 或语义目标 东侧主路">
+          <button id="ugv-goal-send" class="ugv-btn primary" type="button">发送车端目标</button>
+          <button id="ugv-stop" class="ugv-btn danger" type="button">车端急停</button>
+          <button id="ugv-return" class="ugv-btn" type="button">返回起点</button>
+          <span id="ugv-note" class="ugv-note" role="status"></span>
+        </div>
+      </div>
+      <figure class="ugv-map" id="ugv-map-wrap" hidden>
+        <img id="ugv-costmap" alt="地面无人车语义代价图" loading="lazy"
+             src="/images/ugv_costmap.png"
+             data-src="/images/ugv_costmap.png"
+             onerror="this.parentNode.classList.add('missing')">
+      </figure>
+    </div>
+  </section>
 
   <div class="layout">
     <div class="column">
@@ -610,6 +745,7 @@ table.compact td.reason-cell {
   var lastSomKey = "";
   var lastViewsKey = "";
   var lastTimelineKey = "";
+  var ugvMapRequested = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -758,8 +894,22 @@ table.compact td.reason-cell {
       knownRatio: first(map.known_ratio, map.coverage_ratio, map.coverage, s.known_ratio),
       currentTask: first(s.current_task, s.current_mission, s.mission, s.task, ""),
       missionReport: first(s.mission_report, s.report, null),
-      faultReason: first(s.fault_reason, s.error_reason, null)
+      faultReason: first(s.fault_reason, s.error_reason, null),
+      ugv: normalizeUgv(s.ugv)
     };
+  }
+
+  function normalizeUgv(raw) {
+    if (!raw) return null;
+    if (typeof raw === "string") {
+      try { raw = JSON.parse(raw); } catch (err) { return null; }
+    }
+    if (Array.isArray(raw)) {
+      if (!raw.length) return null;
+      return { path: raw };
+    }
+    if (typeof raw !== "object") return null;
+    return Object.keys(raw).length ? raw : null;
   }
 
   function statusLabel(st) {
@@ -807,6 +957,111 @@ table.compact td.reason-cell {
     $("voxel-ratio").textContent = fmtPercent(n.knownRatio);
     $("round-count").textContent = String(n.rounds.length);
     if (n.currentTask) $("current-task-sub").textContent = String(n.currentTask);
+  }
+
+  function ugvPoint(value) {
+    if (!value) return null;
+    if (Array.isArray(value)) return { x: value[0], y: value[1] };
+    if (typeof value === "object") {
+      return { x: first(value.x, value[0]), y: first(value.y, value[1]) };
+    }
+    return null;
+  }
+
+  function ugvCoordText(value) {
+    var p = ugvPoint(value);
+    if (!p) return "--";
+    var x = asNumber(p.x);
+    var y = asNumber(p.y);
+    if (x === null || y === null) return "--";
+    return fmtNumber(x, 1) + ", " + fmtNumber(y, 1) + " m";
+  }
+
+  function ugvGoalText(u) {
+    var raw = first(
+      u.goal, u.target, u.target_pose, u.target_goal, u.goal_pose,
+      u.destination, u.mission, u.mission_goal
+    );
+    if (raw === null) return "--";
+    if (typeof raw === "string") return raw;
+    var text = ugvCoordText(raw);
+    return text === "--" ? String(raw) : text;
+  }
+
+  function ugvMetric(label, value) {
+    return '<div class="ugv-metric"><span>' + esc(label) + "</span><b>" +
+      esc(value) + "</b></div>";
+  }
+
+  function showUgvMap() {
+    var wrap = $("ugv-map-wrap");
+    var img = $("ugv-costmap");
+    if (!wrap || !img) return;
+    wrap.hidden = false;
+    if (!ugvMapRequested) {
+      ugvMapRequested = true;
+      var base = img.getAttribute("data-src") || "/images/ugv_costmap.png";
+      wrap.classList.remove("missing");
+      img.src = base + "?t=" + Date.now();
+    }
+  }
+
+  function renderUgv(raw) {
+    var box = $("ugv-status");
+    var sub = $("ugv-sub");
+    var wrap = $("ugv-map-wrap");
+    var u = normalizeUgv(raw);
+    if (!u) {
+      box.innerHTML = '<div class="ugv-empty">暂无地面无人车状态，等待车端上报…</div>';
+      sub.textContent = "等待车端状态";
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+
+    var state = first(u.state, u.status, u.nav_state, u.navigation_state, u.mission_state);
+    var mode = first(u.mode, u.nav_mode, u.navigation_mode, u.driving_mode);
+    var current = first(u.position, u.pose, u.current_pose, u.xy, u.current_xy);
+    if (current === null && (u.x !== undefined || u.y !== undefined)) {
+      current = { x: u.x, y: u.y };
+    }
+    var remaining = first(
+      u.remaining_distance_m, u.remaining_distance, u.distance_remaining_m,
+      u.remaining_m, u.goal_distance_m, u.distance_to_goal_m
+    );
+    var roadFit = first(
+      u.road_fit_ratio, u.road_fit, u.road_ratio, u.road_adherence_ratio,
+      u.road_fit_pct, u.semantic_road_ratio
+    );
+    var minLaser = first(
+      u.min_laser_distance_m, u.min_laser_distance, u.min_laser_range_m,
+      u.min_scan_m, u.lidar_min_distance_m, u.lidar_min_range_m,
+      u.nearest_obstacle_m
+    );
+    var avoid = first(u.avoid_count, u.avoidance_count, u.avoid_events, u.obstacle_avoid_count);
+    var estop = first(u.estop_count, u.emergency_stop_count, u.estop_events, u.emergency_stops);
+    var mileage = first(
+      u.odometer_m, u.mileage_m, u.traveled_distance_m, u.distance_traveled_m,
+      u.odom_distance_m
+    );
+
+    var remainingText = asNumber(remaining) === null ? "--" : fmtNumber(remaining, 1) + " m";
+    var laserText = asNumber(minLaser) === null ? "--" : fmtNumber(minLaser, 2) + " m";
+    var mileageText = asNumber(mileage) === null ? "--" : fmtNumber(mileage, 1) + " m";
+
+    var metrics = [
+      ugvMetric("状态", first(state, "--")),
+      ugvMetric("模式", first(mode, "--")),
+      ugvMetric("当前坐标", ugvCoordText(current)),
+      ugvMetric("目标点", ugvGoalText(u)),
+      ugvMetric("剩余距离", remainingText),
+      ugvMetric("道路贴合比", fmtPercent(roadFit)),
+      ugvMetric("最小激光距离", laserText),
+      ugvMetric("避障/急停次数", fmtNumber(avoid, 0) + " / " + fmtNumber(estop, 0)),
+      ugvMetric("已行驶里程", mileageText)
+    ];
+    box.innerHTML = '<div class="ugv-metrics">' + metrics.join("") + "</div>";
+    sub.textContent = "实时车端状态";
+    showUgvMap();
   }
 
   function renderReport(report) {
@@ -1026,6 +1281,74 @@ table.compact td.reason-cell {
     $("conn").style.color = online ? "var(--emerald)" : "var(--rose)";
   }
 
+  function setUgvNote(text, isError) {
+    var note = $("ugv-note");
+    if (!note) return;
+    note.textContent = text || "";
+    note.style.color = isError ? "var(--rose)" : "var(--muted)";
+  }
+
+  function parseUgvGoal(text) {
+    var raw = String(text || "").trim();
+    if (!raw) return null;
+    var match = raw.match(/^([-+]?(?:\d+(?:\.\d*)?|\.\d+))\s*[,，]\s*([-+]?(?:\d+(?:\.\d*)?|\.\d+))$/);
+    if (match) {
+      var x = Number(match[1]);
+      var y = Number(match[2]);
+      if (isFinite(x) && isFinite(y)) return { x: x, y: y };
+      return null;
+    }
+    return { mission: raw };
+  }
+
+  async function postUgv(path, payload) {
+    var res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    var data = null;
+    try { data = await res.json(); } catch (err) { data = null; }
+    if (!res.ok || (data && data.ok === false)) {
+      throw new Error((data && (data.error || data.message)) || ("HTTP " + res.status));
+    }
+    return data;
+  }
+
+  async function sendUgvCommand(command, label) {
+    try {
+      await postUgv("/api/ugv/command", { command: command });
+      setUgvNote(label + "已发送", false);
+    } catch (err) {
+      setUgvNote(label + "失败：" + err.message, true);
+    }
+  }
+
+  $("ugv-goal-send").addEventListener("click", async function () {
+    var goal = parseUgvGoal($("ugv-goal-input").value);
+    if (!goal) {
+      setUgvNote("请输入有效坐标，例如 42,44", true);
+      return;
+    }
+    try {
+      await postUgv("/api/ugv/goal", goal);
+      setUgvNote("车端目标已发送", false);
+    } catch (err) {
+      setUgvNote("目标发送失败：" + err.message, true);
+    }
+  });
+
+  $("ugv-goal-input").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter") $("ugv-goal-send").click();
+  });
+
+  $("ugv-stop").addEventListener("click", function () {
+    sendUgvCommand("stop", "车端急停");
+  });
+  $("ugv-return").addEventListener("click", function () {
+    sendUgvCommand("return_start", "返回起点");
+  });
+
   async function poll() {
     try {
       var res = await fetch("/api/state", { cache: "no-store" });
@@ -1034,6 +1357,7 @@ table.compact td.reason-cell {
       setOnline(true);
       var n = normalizeState(data);
       renderTop(n);
+      renderUgv(n.ugv);
       renderReport(n.missionReport);
       renderLatest(n);
       renderTimeline(n);
@@ -1068,6 +1392,10 @@ class WebConsoleServer:
         on_mission: 任务下发回调，签名为 ``(mission, budget_s) -> dict``。
         on_command: 指令回调，签名为 ``(command) -> dict``，command 仅允许
             ``stop_mission`` 或 ``return_home``。
+        on_ugv_goal: 地面无人车目标回调，签名为 ``(payload) -> dict``，payload
+            形如 ``{"x": float, "y": float}`` 或 ``{"mission": str}``。
+        on_ugv_command: 地面无人车指令回调，签名为 ``(command) -> dict``，
+            command 仅允许 :data:`ALLOWED_UGV_COMMANDS` 中的值。
     """
 
     def __init__(
@@ -1078,6 +1406,8 @@ class WebConsoleServer:
         state_provider: Optional[Callable[[], Dict[str, Any]]] = None,
         on_mission: Optional[Callable[[str, float], Dict[str, Any]]] = None,
         on_command: Optional[Callable[[str], Dict[str, Any]]] = None,
+        on_ugv_goal: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+        on_ugv_command: Optional[Callable[[str], Dict[str, Any]]] = None,
     ) -> None:
         self.output_dir = Path(output_dir)
         self.host = str(host)
@@ -1085,6 +1415,8 @@ class WebConsoleServer:
         self.state_provider = state_provider
         self.on_mission = on_mission
         self.on_command = on_command
+        self.on_ugv_goal = on_ugv_goal
+        self.on_ugv_command = on_ugv_command
 
         self.server_port = self.port
         self.url = "http://127.0.0.1:%d" % self.server_port
@@ -1306,7 +1638,12 @@ class _ConsoleRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         try:
             path = urlsplit(self.path).path
-            if path not in ("/api/mission", "/api/command"):
+            if path not in (
+                "/api/mission",
+                "/api/command",
+                "/api/ugv/goal",
+                "/api/ugv/command",
+            ):
                 self._send_error_json(404, "not found")
                 return
             try:
@@ -1317,8 +1654,12 @@ class _ConsoleRequestHandler(BaseHTTPRequestHandler):
 
             if path == "/api/mission":
                 self._handle_mission(payload)
-            else:
+            elif path == "/api/command":
                 self._handle_command(payload)
+            elif path == "/api/ugv/goal":
+                self._handle_ugv_goal(payload)
+            else:
+                self._handle_ugv_command(payload)
         except (BrokenPipeError, ConnectionResetError):
             self.close_connection = True
         except Exception as exc:  # noqa: BLE001
@@ -1373,6 +1714,70 @@ class _ConsoleRequestHandler(BaseHTTPRequestHandler):
             result = callback(command)
         except Exception as exc:  # noqa: BLE001
             self._send_error_json(500, "command handler failed: %s" % (exc,))
+            return
+        self._send_json(result if isinstance(result, dict) else {"ok": True, "result": result})
+
+    def _handle_ugv_goal(self, payload: Dict[str, Any]) -> None:
+        """校验并转发地面无人车导航目标（坐标点或语义目标）。"""
+        if "mission" in payload:
+            mission = payload.get("mission")
+            if not isinstance(mission, str) or not mission.strip():
+                self._send_error_json(400, "mission must be a non-empty string")
+                return
+            goal: Dict[str, Any] = {"mission": mission.strip()}
+        else:
+            x = payload.get("x")
+            y = payload.get("y")
+            values = []
+            for name, value in (("x", x), ("y", y)):
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    self._send_error_json(
+                        400, "%s must be a finite number" % (name,)
+                    )
+                    return
+                number = float(value)
+                if not math.isfinite(number):
+                    self._send_error_json(
+                        400, "%s must be a finite number" % (name,)
+                    )
+                    return
+                values.append(number)
+            goal = {"x": values[0], "y": values[1]}
+
+        callback = self.server.console.on_ugv_goal  # type: ignore[attr-defined]
+        if callback is None:
+            self._send_error_json(503, "ugv goal handler is not configured")
+            return
+        try:
+            result = callback(goal)
+        except Exception as exc:  # noqa: BLE001
+            self._send_error_json(500, "ugv goal handler failed: %s" % (exc,))
+            return
+        self._send_json(result if isinstance(result, dict) else {"ok": True, "result": result})
+
+    def _handle_ugv_command(self, payload: Dict[str, Any]) -> None:
+        """校验并转发地面无人车控制指令。"""
+        command = payload.get("command")
+        if not isinstance(command, str) or not command.strip():
+            self._send_error_json(400, "command must be a non-empty string")
+            return
+        command = command.strip()
+        if command not in ALLOWED_UGV_COMMANDS:
+            self._send_error_json(
+                400,
+                "unsupported ugv command %r (allowed: %s)"
+                % (command, ", ".join(sorted(ALLOWED_UGV_COMMANDS))),
+            )
+            return
+
+        callback = self.server.console.on_ugv_command  # type: ignore[attr-defined]
+        if callback is None:
+            self._send_error_json(503, "ugv command handler is not configured")
+            return
+        try:
+            result = callback(command)
+        except Exception as exc:  # noqa: BLE001
+            self._send_error_json(500, "ugv command handler failed: %s" % (exc,))
             return
         self._send_json(result if isinstance(result, dict) else {"ok": True, "result": result})
 

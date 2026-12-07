@@ -1,0 +1,64 @@
+<launch>
+  <!-- Callis low-alt UGV real-time navigation stack: 3D VLP-16 obstacle filter + move_base + SemanticCostmapLayer + TEB -->
+  <arg name="ugv_lidar" default="3d"/>
+  <arg name="cmd_vel_topic" default="/cmd_vel"/>
+  <arg name="odom_topic" default="/odometry/filtered"/>
+
+  <!-- 3D Velodyne VLP-16 ground/self-body/obstacle separation node -->
+  <node if="$(eval arg('ugv_lidar') == '3d')"
+        pkg="callis_ugv_nav"
+        type="ugv_lidar_obstacle_filter"
+        name="ugv_lidar_obstacle_filter"
+        output="screen">
+    <param name="input_topic" value="/velodyne_points"/>
+    <param name="obstacles_topic" value="/ugv/obstacles_cloud"/>
+    <param name="clearing_scan_topic" value="/ugv/clearing_scan"/>
+    <param name="target_frame" value="base_link"/>
+    <param name="min_range_m" value="0.55"/>
+    <param name="max_range_m" value="12.0"/>
+    <param name="self_box_x_min" value="-0.62"/>
+    <param name="self_box_x_max" value="0.62"/>
+    <param name="self_box_y_min" value="-0.42"/>
+    <param name="self_box_y_max" value="0.42"/>
+    <param name="self_box_z_min" value="-0.20"/>
+    <param name="self_box_z_max" value="1.05"/>
+    <param name="ground_grid_res_m" value="0.50"/>
+    <param name="obstacle_min_height_m" value="0.18"/>
+    <param name="obstacle_max_height_m" value="1.85"/>
+    <param name="ground_max_abs_z_m" value="0.35"/>
+    <param name="voxel_leaf_m" value="0.12"/>
+    <param name="scan_num_beams" value="720"/>
+    <param name="scan_range_min_m" value="0.45"/>
+    <param name="scan_range_max_m" value="14.0"/>
+  </node>
+
+  <!-- ROS 1 move_base with GlobalPlanner + TEB local planner -->
+  <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen">
+    <param name="base_global_planner" value="global_planner/GlobalPlanner"/>
+    <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS"/>
+    <param name="controller_frequency" value="10.0"/>
+    <param name="controller_patience" value="8.0"/>
+    <param name="planner_frequency" value="1.0"/>
+    <param name="planner_patience" value="5.0"/>
+    <param name="oscillation_timeout" value="12.0"/>
+    <param name="oscillation_distance" value="0.25"/>
+    <param name="clearing_rotation_allowed" value="true"/>
+    <param name="conservative_reset_dist" value="3.0"/>
+
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/costmap_common_params.yaml" command="load" ns="global_costmap"/>
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/costmap_common_params.yaml" command="load" ns="local_costmap"/>
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/global_costmap_params.yaml" command="load"/>
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/local_costmap_params.yaml" command="load"/>
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/global_planner_params.yaml" command="load"/>
+    <rosparam file="$(find callis_ugv_nav)/config/move_base/teb_local_planner_params.yaml" command="load"/>
+
+    <!-- Fallback 2D scan wiring if user explicitly runs ugv_lidar:=2d -->
+    <rosparam if="$(eval arg('ugv_lidar') == '2d')" param="local_costmap/obstacle_layer/observation_sources">front_scan</rosparam>
+    <rosparam if="$(eval arg('ugv_lidar') == '2d')" param="global_costmap/obstacle_layer/observation_sources">front_scan</rosparam>
+    <rosparam if="$(eval arg('ugv_lidar') == '2d')" param="local_costmap/obstacle_layer/front_scan">{sensor_frame: front_laser, data_type: LaserScan, topic: /front/scan, marking: true, clearing: true, min_obstacle_height: -0.5, max_obstacle_height: 2.0}</rosparam>
+    <rosparam if="$(eval arg('ugv_lidar') == '2d')" param="global_costmap/obstacle_layer/front_scan">{sensor_frame: front_laser, data_type: LaserScan, topic: /front/scan, marking: true, clearing: true, min_obstacle_height: -0.5, max_obstacle_height: 2.0}</rosparam>
+
+    <remap from="cmd_vel" to="$(arg cmd_vel_topic)"/>
+    <remap from="odom" to="$(arg odom_topic)"/>
+  </node>
+</launch>

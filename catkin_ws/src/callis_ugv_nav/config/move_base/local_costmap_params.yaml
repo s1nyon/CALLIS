@@ -1,0 +1,33 @@
+local_costmap:
+  global_frame: callis_map
+  robot_base_frame: base_link
+  update_frequency: 8.0
+  publish_frequency: 4.0
+  static_map: false
+  rolling_window: true
+  width: 10.0
+  height: 10.0
+  resolution: 0.15
+
+  plugins:
+    - {name: semantic_layer,  type: "callis_ugv_nav::SemanticCostmapLayer"}
+    - {name: obstacle_layer,  type: "costmap_2d::ObstacleLayer"}
+    - {name: inflation_layer, type: "costmap_2d::InflationLayer"}
+
+  # Soft UAV semantic guidance in local costmap: encourages staying on Road,
+  # while 3D VLP-16 obstacle_layer governs hard physical obstacles so stale UAV
+  # artifacts never lock TEB in place.
+  semantic_layer:
+    enabled: true
+    map_topic: /callis/ugv/costmap
+    lethal_threshold: 95
+    mark_lethal: false
+    max_soft_cost: 185
+    unknown_cost_value: 80
+    traversable_scale: 1.8
+    use_maximum: true
+
+  inflation_layer:
+    enabled: true
+    cost_scaling_factor: 4.5
+    inflation_radius: 1.15

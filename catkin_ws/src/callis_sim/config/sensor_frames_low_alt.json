@@ -21,7 +21,7 @@
     "range_noise_stddev_m": 0.0,
     "hfov_deg": 360.0,
     "update_rate_hz": 10.0,
-    "points_per_scan": 8000,
+    "points_per_scan": 20000,
     "multi_return_en": false,
     "pattern_csv": "mid360.csv",
     "default_installation": "upright_tilted",

@@ -12,6 +12,17 @@ gps=true
 lidar=true
 rgb=true
 spawn_ugv=false
+ugv_nav=false
+ugv_x="6.0"
+ugv_y="0.0"
+ugv_z="0.05"
+ugv_yaw="0.0"
+ugv_laser=true
+ugv_lidar="3d"
+ugv_backend="move_base"
+ugv_scout="auto"
+ugv_goal=""
+ugv_static_map=""
 host_network=false
 world="callis_small_city.world"
 lidar_install=""
@@ -53,6 +64,17 @@ for argument in "$@"; do
     lidar:=*) set_option lidar "${argument#lidar:=}" ;;
     rgb:=*) set_option rgb "${argument#rgb:=}" ;;
     spawn_ugv:=*) set_option spawn_ugv "${argument#spawn_ugv:=}" ;;
+    ugv_nav:=*) set_option ugv_nav "${argument#ugv_nav:=}" ;;
+    ugv_x:=*) ugv_x="${argument#ugv_x:=}" ;;
+    ugv_y:=*) ugv_y="${argument#ugv_y:=}" ;;
+    ugv_z:=*) ugv_z="${argument#ugv_z:=}" ;;
+    ugv_yaw:=*) ugv_yaw="${argument#ugv_yaw:=}" ;;
+    ugv_laser:=*) set_option ugv_laser "${argument#ugv_laser:=}" ;;
+    ugv_lidar:=*) ugv_lidar="${argument#ugv_lidar:=}" ;;
+    ugv_backend:=*) ugv_backend="${argument#ugv_backend:=}" ;;
+    ugv_scout:=*) ugv_scout="${argument#ugv_scout:=}" ;;
+    ugv_goal:=*) ugv_goal="${argument#ugv_goal:=}" ;;
+    ugv_static_map:=*) ugv_static_map="${argument#ugv_static_map:=}" ;;
     host_network:=*) set_option host_network "${argument#host_network:=}" ;;
     world:=*) world="${argument#world:=}" ;;
     lidar_install:=*) lidar_install="${argument#lidar_install:=}" ;;
@@ -84,6 +106,37 @@ case "$planner" in
   *) printf 'error: planner must be direct or super, got %q\n' "$planner" >&2; exit 2 ;;
 esac
 
+case "$ugv_lidar" in
+  2d|3d) ;;
+  *) printf 'error: ugv_lidar must be 2d or 3d, got %q\n' "$ugv_lidar" >&2; exit 2 ;;
+esac
+
+case "$ugv_backend" in
+  move_base|legacy) ;;
+  *) printf 'error: ugv_backend must be move_base or legacy, got %q\n' "$ugv_backend" >&2; exit 2 ;;
+esac
+
+case "$ugv_scout" in
+  auto|true|false) ;;
+  *) printf 'error: ugv_scout must be auto, true, or false, got %q\n' "$ugv_scout" >&2; exit 2 ;;
+esac
+
+if [[ "$ugv_scout" == "auto" ]]; then
+  if [[ "$live_semantic_mapping" == true && "$ugv_nav" == true && -z "$survey_route" && -z "$active_recon" ]]; then
+    ugv_scout=true
+  else
+    ugv_scout=false
+  fi
+fi
+
+if [[ "$ugv_scout" == true ]]; then
+  live_semantic_mapping=true
+  gnss_fusion=true
+  planner="super"
+  ugv_nav=true
+  spawn_ugv=true
+fi
+
 if [[ -n "$active_recon" ]]; then
   case "$active_recon" in
     vlm|llm|greedy) ;;
@@ -101,7 +154,11 @@ if [[ -z "$fast_lio" ]]; then
   fi
 fi
 
-if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" ]]; then
+if [[ "$ugv_nav" == true ]]; then
+  spawn_ugv=true
+fi
+
+if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" || "$ugv_nav" == true ]]; then
   host_network=true
 fi
 
@@ -163,6 +220,7 @@ if [[ -z "${XAUTHORITY:-}" ]]; then
   fi
 fi
 
+mkdir -p "$REPO_ROOT/maps/.gazebo_cache"
 docker rm -f "$container_name" >/dev/null 2>&1 || true
 
 HOST_RUN_DIR="$(mktemp -d /tmp/callis-low-alt-host.XXXXXX)"
@@ -170,16 +228,33 @@ HOST_PIDS=()
 cleanup_host() {
   for pid in "${HOST_PIDS[@]:-}"; do
     if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
-      kill "$pid" 2>/dev/null || true
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done
+  for _ in $(seq 1 25); do
+    alive=0
+    for pid in "${HOST_PIDS[@]:-}"; do
+      if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+        alive=1
+      fi
+    done
+    [[ "$alive" -eq 0 ]] && break
+    sleep 1
+  done
+  for pid in "${HOST_PIDS[@]:-}"; do
+    if [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null; then
+      pkill -KILL -P "$pid" 2>/dev/null || true
+      kill -KILL "$pid" 2>/dev/null || true
     fi
   done
   rm -rf "$HOST_RUN_DIR"
 }
 trap cleanup_host EXIT INT TERM
 
-# Launch host-side GPU semantic segmentation / live 3D fusion / VLM active recon when requested
-if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" ]]; then
-  HOST_PY_EXTRA="$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/road-python"
+# Launch host-side GPU semantic segmentation / live 3D fusion / VLM active recon / UGV semantic nav when requested
+if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" || "$ugv_nav" == true ]]; then
+  HOST_PY_EXTRA="$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
   (
     set +u
     source /opt/ros/noetic/setup.bash
@@ -188,10 +263,16 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
     export ROS_IP="127.0.0.1"
     export PYTHONPATH="${HOST_PY_EXTRA}:${PYTHONPATH:-}"
 
-    # Wait for ROS master and RGB stream
+    # Wait for ROS master and target stream
     for _ in $(seq 1 120); do
-      if rostopic list 2>/dev/null | grep -q "/uav/rgb/image_raw"; then
-        break
+      if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" ]]; then
+        if rostopic list 2>/dev/null | grep -q "/uav/rgb/image_raw"; then
+          break
+        fi
+      else
+        if rostopic list 2>/dev/null | grep -q "/callis/ugv/pose"; then
+          break
+        fi
       fi
       sleep 1
     done
@@ -203,9 +284,10 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
     fi
 
     if [[ "$live_semantic_mapping" == true ]]; then
-      echo "[callis-start] Starting host Semantic U-Net v2 segmentation (CUDA)..."
+      seg_cfg="${CALLIS_LOW_ALT_SEG_CONFIG:-$REPO_ROOT/catkin_ws/src/callis_road_segmentation/config/semantic_low_alt_convnext_v3.json}"
+      echo "[callis-start] Starting host ConvNeXt-CLIP FPN v3 segmentation (CUDA, cfg=$(basename "$seg_cfg"))..."
       python3 "$REPO_ROOT/catkin_ws/src/callis_road_segmentation/scripts/live_semantic_segmentation.py" \
-        --model-config "$REPO_ROOT/catkin_ws/src/callis_road_segmentation/config/semantic_unet_v2.json" \
+        --model-config "$seg_cfg" \
         --device auto --threads 4 --publish-road-mask \
         >"$HOST_RUN_DIR/segmentation.log" 2>&1 &
 
@@ -213,17 +295,20 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
         --sensor-frames "$REPO_ROOT/catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json"
         --lidar-install "$lidar_install"
         --rgb-install "$rgb_install"
-        --voxel-m 0.08
+        --voxel-m 0.05
         --scan-min-range-m 0.8
         --scan-max-range-m 23.0
         --camera-max-depth-m 22.0
         --zbuf-dilate-px 1
-        --boundary-erode-px 2
+        --boundary-erode-px 1
         --weight-ref-range-m 12.0
+        --fusion-rate-hz 6.0
+        --publish-rate-hz 1.0
         --denoise-isolated
         --height-prior
         --filter-isolated-geometry
         --isolated-min-neighbors 2
+        --isolated-coarse-scale 3
         --smooth-semantic-passes 1
         --max-write-angular-vel-rad-s 0.75
         --max-write-tilt-deg 18.0
@@ -236,7 +321,7 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
         mkdir -p "$output_dir"
         fusion_args+=(--save-final-npz "$output_dir/final_semantic_map.npz")
       fi
-      echo "[callis-start] Starting host live_semantic_fusion.py (0.08 m, gnss_fusion=${gnss_fusion})..."
+      echo "[callis-start] Starting host live_semantic_fusion.py (0.05 m, 6 Hz, gnss_fusion=${gnss_fusion})..."
       python3 "$REPO_ROOT/catkin_ws/src/callis_semantic_fusion_3d/scripts/live_semantic_fusion.py" \
         "${fusion_args[@]}" >"$HOST_RUN_DIR/fusion.log" 2>&1 &
     fi
@@ -264,6 +349,46 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
       echo "[callis-start] Starting host active_recon_node.py (mode=${active_recon}, budget=${recon_budget_s}s, web=http://127.0.0.1:${web_port})..."
       python3 "$REPO_ROOT/catkin_ws/src/callis_active_recon/scripts/active_recon_node.py" \
         "${recon_args[@]}" >"$HOST_RUN_DIR/active_recon.log" 2>&1 &
+    fi
+
+    if [[ "$ugv_nav" == true ]]; then
+      ugv_args=(
+        --config "$REPO_ROOT/catkin_ws/src/callis_ugv_nav/config/ugv_nav.yaml"
+        --backend "$ugv_backend"
+      )
+      if [[ -n "$ugv_static_map" ]]; then
+        if [[ "$ugv_static_map" = /* ]]; then
+          ugv_args+=(--static-map-npz "$ugv_static_map")
+        else
+          ugv_args+=(--static-map-npz "$REPO_ROOT/$ugv_static_map")
+        fi
+      fi
+      if [[ -n "$ugv_goal" ]]; then
+        ugv_args+=("--goal=$ugv_goal")
+      fi
+      if [[ -n "$active_recon" || "$ugv_scout" == true ]]; then
+        ugv_args+=(--enable-uav-scout)
+      fi
+      ugv_log="$HOST_RUN_DIR/ugv_nav.log"
+      if [[ -n "$output_dir" ]]; then
+        mkdir -p "$output_dir"
+        ugv_args+=(--output-dir "$output_dir")
+        ugv_log="$output_dir/ugv_nav.log"
+      fi
+      echo "[callis-start] Starting host ugv_nav_node.py (backend=${ugv_backend}, ugv_scout=${ugv_scout}, goal=${ugv_goal:-none}, static_map=${ugv_static_map:-live})..."
+      python3 -u "$REPO_ROOT/catkin_ws/src/callis_ugv_nav/scripts/ugv_nav_node.py" \
+        "${ugv_args[@]}" >"$ugv_log" 2>&1 &
+    fi
+
+    if [[ "$ugv_scout" == true && -z "$active_recon" ]]; then
+      scout_log="$HOST_RUN_DIR/uav_scout_executor.log"
+      if [[ -n "$output_dir" ]]; then
+        mkdir -p "$output_dir"
+        scout_log="$output_dir/uav_scout_executor.log"
+      fi
+      echo "[callis-start] Starting host uav_scout_executor.py (demand-driven leapfrog scout, alt=${cruise_altitude}m)..."
+      python3 -u "$REPO_ROOT/catkin_ws/src/callis_ugv_nav/scripts/uav_scout_executor.py" \
+        --altitude "$cruise_altitude" >"$scout_log" 2>&1 &
     fi
     wait
   ) &
@@ -296,6 +421,8 @@ docker compose "${compose_files[@]}" \
     lidar_samples="${29}" lidar_range_max="${30}"
     fast_lio="${31}" gnss_fusion="${32}" planner="${33}"
     cruise_altitude="${34}" survey_route="${35}" active_recon="${36}"
+    ugv_x="${37}" ugv_y="${38}" ugv_z="${39}" ugv_yaw="${40}" ugv_laser="${41}"
+    ugv_lidar="${42}" ugv_move_base="${43}"
 
     mkdir -p "$ROS_LOG_DIR"
     cd /workspace/catkin_ws
@@ -356,9 +483,26 @@ docker compose "${compose_files[@]}" \
       ) &
     fi
 
+    if [[ "$spawn_ugv" == "true" && "$ugv_laser" == "true" ]]; then
+      if [[ "$ugv_lidar" == "2d" ]]; then
+        export HUSKY_LMS1XX_ENABLED=1
+        export HUSKY_LMS1XX_TOPIC=front/scan
+      else
+        export HUSKY_LMS1XX_ENABLED=0
+        export HUSKY_URDF_EXTRAS="/workspace/catkin_ws/src/callis_sim/urdf/husky_vlp16_gpu.urdf.xacro"
+      fi
+    fi
+
+    rviz_config="/workspace/catkin_ws/src/callis_sim/config/callis.rviz"
+    if [[ "$spawn_ugv" == "true" || "$fast_lio" == "true" ]]; then
+      rviz_config="/workspace/visualization/rviz/live_semantic_mapping.rviz"
+    fi
+
     exec roslaunch callis_sim start_low_alt.launch \
-      gui:="$gui" rviz:="$rviz" gps:="$gps" lidar:="$lidar" rgb:="$rgb" \
-      spawn_ugv:="$spawn_ugv" world_name:="$world_name" \
+      gui:="$gui" rviz:="$rviz" rviz_config:="$rviz_config" gps:="$gps" lidar:="$lidar" rgb:="$rgb" \
+      spawn_ugv:="$spawn_ugv" ugv_x:="$ugv_x" ugv_y:="$ugv_y" ugv_z:="$ugv_z" \
+      ugv_yaw:="$ugv_yaw" ugv_laser:="$ugv_laser" ugv_lidar:="$ugv_lidar" \
+      ugv_move_base:="$ugv_move_base" world_name:="$world_name" \
       lidar_install:="$lidar_install" rgb_install:="$rgb_install" \
       fast_lio:="$fast_lio" gnss_fusion:="$gnss_fusion" planner:="$planner" \
       cruise_altitude:="$cruise_altitude" sdf:="$run_dir/callis.sdf" \
@@ -377,4 +521,6 @@ docker compose "${compose_files[@]}" \
     "$rgb_qx" "$rgb_qy" "$rgb_qz" "$rgb_qw" \
     "$lidar_samples" "$lidar_range_max" \
     "$fast_lio" "$gnss_fusion" "$planner" \
-    "$cruise_altitude" "$survey_route_container" "$active_recon"
+    "$cruise_altitude" "$survey_route_container" "$active_recon" \
+    "$ugv_x" "$ugv_y" "$ugv_z" "$ugv_yaw" "$ugv_laser" \
+    "$ugv_lidar" "$( [[ "$ugv_nav" == true && "$ugv_backend" == "move_base" ]] && echo true || echo false )"
