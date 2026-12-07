@@ -97,6 +97,72 @@ class TestGnssFusionCore(unittest.TestCase):
         self.assertTrue(graph.lio_degraded)
         self.assertIsNotNone(graph.lio_degraded_reason)
 
+    def test_noisy_single_point_gnss_progressive_realign_and_loop_closure(self) -> None:
+        t_base_lidar = core.make_se3(
+            core.rpy_to_rot(0.0, math.radians(20.0), 0.0),
+            [0.0002, -0.0017, 0.085],
+        )
+        noise_cfg = core.SyntheticGnssNoiseConfig(
+            enabled=True, seed=42, xy_std_m=1.2, z_std_m=2.0,
+            xy_rw_std_m_per_sqrt_s=0.05, z_rw_std_m_per_sqrt_s=0.08,
+            outlier_prob=0.02, outlier_std_m=12.0,
+        )
+        graph = core.LioGnssPoseGraph(
+            t_base_lidar=t_base_lidar,
+            keyframe_dist_m=2.0,
+            min_align_baseline_m=5.0,
+            min_align_pairs=6,
+            synthetic_noise=noise_cfg,
+        )
+        n_steps = 240
+        true_yaw_offset = math.radians(15.0)
+        r_true = core.rot_z(true_yaw_offset)
+        r_bl = t_base_lidar[:3, :3]
+        t_bl_inv = core.invert_se3(t_base_lidar)
+
+        def loop_pos(frac: float) -> np.ndarray:
+            s = frac * 4.0
+            if s < 1.0:
+                return np.array([60.0 * s, 0.0, 7.0])
+            if s < 2.0:
+                return np.array([60.0, 60.0 * (s - 1.0), 7.0])
+            if s < 3.0:
+                return np.array([60.0 * (3.0 - s), 60.0, 7.0])
+            return np.array([0.0, 60.0 * (4.0 - s), 7.0])
+
+        truth_by_kf = []
+        for i in range(n_steps + 1):
+            frac = i / float(n_steps)
+            stamp_ns = int((i + 1) * 500_000_000)
+            p_true = loop_pos(frac)
+            graph.add_gnss_enu(stamp_ns, p_true)
+            drift_level = np.array([3.5 * frac, -2.5 * frac, 2.5 * frac])
+            p_level = r_true.T @ p_true + drift_level
+            r_level = r_true.T @ r_bl
+            t_lio = t_bl_inv @ core.make_se3(r_level, p_level)
+            prev_n = len(graph.keyframes)
+            graph.add_lio_odom(stamp_ns, t_lio[:3, 3], core.rot_to_quat_xyzw(t_lio[:3, :3]))
+            if len(graph.keyframes) > prev_n:
+                truth_by_kf.append(p_true)
+
+        self.assertTrue(graph.aligned)
+        # Add a verified loop closure between first and last keyframes (true closure = 0)
+        ok = graph.add_loop_closure(0, len(graph.keyframes) - 1, [0.0, 0.0, 0.0], 0.0)
+        self.assertTrue(ok)
+        opt = graph.optimize()
+        self.assertEqual(opt["loop_closure_count"], 1)
+
+        est = np.asarray([kf.p_map for kf in graph.keyframes])
+        truth = np.asarray(truth_by_kf)
+        err_3d = np.linalg.norm(est - truth, axis=1)
+        rmse_3d = float(np.sqrt(np.mean(err_3d ** 2)))
+        z_std = float(np.std(est[:, 2]))
+        yaw_err_deg = abs(math.degrees(core.wrap_angle(graph.alignment_yaw_rad - true_yaw_offset)))
+        self.assertLess(yaw_err_deg, 2.0, f"Progressive alignment yaw error too large: {yaw_err_deg:.2f} deg")
+        self.assertLess(rmse_3d, 0.90, f"Noisy single-point GNSS 3D RMSE too high: {rmse_3d:.3f} m")
+        self.assertLess(z_std, 0.45, f"Cruise Z std under 2m GNSS noise too high: {z_std:.3f} m")
+        self.assertLess(opt["solve_ms"], 150.0, f"Optimizer too slow: {opt['solve_ms']:.1f} ms")
+
 
 if __name__ == "__main__":
     unittest.main()

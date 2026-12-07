@@ -33,9 +33,9 @@ pcd_save:
   pcd_save_en: false
   interval: -1
 
-point_filter_num: 2
+point_filter_num: 1
 max_iteration: 3
-filter_size_surf: 0.5
-filter_size_map: 0.5
+filter_size_surf: 0.25
+filter_size_map: 0.30
 cube_side_length: 1000.0
 runtime_pos_log_enable: false

@@ -1,0 +1,13 @@
+{
+  "schema_version": 3,
+  "architecture": "convnext_clip_fpn",
+  "model_id": "callis_semantic_low_alt_convnext_v3",
+  "display_name": "Callis Low-Alt ConvNeXt-Base-W CLIP FPN v3 (384x512)",
+  "checkpoint": "../../../../artifacts/models/road_segmentation/callis_semantic_low_alt_convnext_v3.pt",
+  "sha256": "2a03ee5b6e329eff3b8bc348c37cc33feab2ef897801f18054fb434a35e452c8",
+  "input_height": 384,
+  "input_width": 512,
+  "semantic_ids_by_channel": [1, 2, 3, 5, 6, 7, 8],
+  "classes_config": "semantic_classes_v1.json",
+  "notes": "Stage M3 frozen LAION-2B ConvNeXt-Base-W CLIP + lightweight FPN decoder trained on split_manifest_v2 (val 83.86% / test_7m_far 73.78% / 50.8 FPS on RTX 4060)."
+}

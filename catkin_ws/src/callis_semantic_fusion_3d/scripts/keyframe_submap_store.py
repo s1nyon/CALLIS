@@ -38,6 +38,11 @@ except ImportError:  # pragma: no cover
 
 import semantic_projection_filters as _proj_filters
 
+try:  # pragma: no cover - optional compiled C++17 accelerator
+    import cpp_low_alt_submap as _cpp_submap
+except ImportError:  # pragma: no cover
+    _cpp_submap = None  # type: ignore[assignment]
+
 __all__ = [
     "interpolate_se3_trajectory",
     "transform_from_pq",
@@ -935,6 +940,7 @@ class KeyframeSubmapStore:
         quats_xyzw: np.ndarray,
         chunks_snapshot: Optional[Sequence[Dict[str, Any]]] = None,
         min_voxel_points: Optional[int] = None,
+        backend: str = "auto",
     ) -> Dict[str, Any]:
         """Rebuild the global semantic map from corrected map-frame poses.
 
@@ -950,14 +956,15 @@ class KeyframeSubmapStore:
         entire reassembly operates on the detached copy with no access to
         ``self.chunks``, enabling lock-free background execution.
 
-        Returns
-        -------
-        dict
-            ``xyz``, ``voxel_keys``, ``counts``, ``scores``, ``votes``,
-            ``observations``, ``labels``, ``confidence``, ``colors``,
-            ``chunk_count``, ``voxel_count``, ``denoised_voxels``,
-            ``height_prior_suppressed`` and ``filtered_sparse_voxels``.
+        Parameters
+        ----------
+        backend:
+            ``"auto"`` (default, uses native C++17 ``libcallis_low_alt_submap_core.so``
+            when available and falls back to NumPy), ``"cpp"`` (require C++17),
+            or ``"python"`` (force pure NumPy reference path).
         """
+        if backend not in ("auto", "cpp", "python"):
+            raise ValueError("backend must be 'auto', 'cpp', or 'python'")
         if _finalize_vote_labels is None:  # pragma: no cover
             raise ImportError(
                 "semantic_fusion_utils.finalize_vote_labels is required for reassemble"
@@ -970,6 +977,17 @@ class KeyframeSubmapStore:
         if total_chunk_count == 0:
             return self._empty_result(chunk_count=0)
 
+        use_cpp = (
+            backend != "python"
+            and _cpp_submap is not None
+            and len(self.class_ids) <= 16
+            and _cpp_submap.is_cpp_submap_available()
+        )
+        if backend == "cpp" and not use_cpp:
+            raise RuntimeError("C++17 submap reassembly backend is not available")
+
+        pose_parts: List[np.ndarray] = []
+        raw_xyz_parts: List[np.ndarray] = []
         xyz_parts: List[np.ndarray] = []
         count_parts: List[np.ndarray] = []
         score_parts: List[np.ndarray] = []
@@ -988,8 +1006,12 @@ class KeyframeSubmapStore:
                 if pose is None:
                     continue
                 matched_chunks += 1
-                points = chunk.xyz[:n] @ pose[:3, :3].T + pose[:3, 3]
-                xyz_parts.append(points)
+                if use_cpp:
+                    pose_parts.append(pose)
+                    raw_xyz_parts.append(chunk.xyz[:n])
+                else:
+                    points = chunk.xyz[:n] @ pose[:3, :3].T + pose[:3, 3]
+                    xyz_parts.append(points)
                 count_parts.append(chunk.counts[:n])
                 score_parts.append(chunk.scores[:n])
                 vote_parts.append(chunk.votes[:n])
@@ -1005,8 +1027,12 @@ class KeyframeSubmapStore:
                 if pose is None:
                     continue
                 matched_chunks += 1
-                points = chunk_xyz @ pose[:3, :3].T + pose[:3, 3]
-                xyz_parts.append(points)
+                if use_cpp:
+                    pose_parts.append(pose)
+                    raw_xyz_parts.append(chunk_xyz)
+                else:
+                    points = chunk_xyz @ pose[:3, :3].T + pose[:3, 3]
+                    xyz_parts.append(points)
                 count_parts.append(snap["counts"])
                 score_parts.append(snap["scores"])
                 vote_parts.append(snap["votes"])
@@ -1016,6 +1042,36 @@ class KeyframeSubmapStore:
             raise RuntimeError(
                 "reassemble: no chunk timestamp could be interpolated from the "
                 "corrected trajectory"
+            )
+
+        min_pts = (
+            self.min_voxel_points
+            if min_voxel_points is None
+            else int(min_voxel_points)
+        )
+        if use_cpp:
+            return _cpp_submap.reassemble_chunks_cpp(
+                pose_parts,
+                raw_xyz_parts,
+                count_parts,
+                score_parts,
+                vote_parts,
+                observation_parts,
+                voxel_m=self.voxel_m,
+                class_ids=self.class_ids,
+                palette_256x3=self.palette_256x3,
+                total_chunk_count=total_chunk_count,
+                min_voxel_points=min_pts,
+                filter_underground_below_m=self.filter_underground_below_m,
+                filter_isolated_geometry=self.filter_isolated_geometry,
+                isolated_min_neighbors=self.isolated_min_neighbors,
+                isolated_max_point_count=1,
+                isolated_coarse_scale=self.isolated_coarse_scale,
+                height_prior=self.height_prior,
+                min_views=self.min_views,
+                single_view_min_confidence=self.single_view_min_confidence,
+                denoise_isolated=self.denoise_isolated,
+                smooth_semantic_passes=self.smooth_semantic_passes,
             )
 
         xyz_map = np.concatenate(xyz_parts, axis=0)

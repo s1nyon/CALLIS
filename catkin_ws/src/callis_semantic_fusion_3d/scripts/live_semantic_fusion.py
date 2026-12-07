@@ -231,6 +231,40 @@ def default_class_config():
 # ---------------------------------------------------------------------------
 # Incremental engine
 # ---------------------------------------------------------------------------
+_PACK_AXIS_BIAS = 1 << 20
+_PACK_AXIS_MIN = -(1 << 20)
+_PACK_AXIS_MAX = (1 << 20) - 1
+
+
+def _pack_voxel_keys(keys_n3):
+    """Encode [N, 3] int64 voxel keys into compact Python-hashable keys.
+
+    Coordinates within [-2^20, 2^20 - 1] (covering +/-83 km at 0.08 m) pack
+    into a single int64 scalar for ~5x faster dict construction and lookup;
+    out-of-range coordinates fall back transparently to 3-int tuples.
+    """
+    keys = np.asarray(keys_n3, dtype=np.int64)
+    if len(keys) == 0:
+        return []
+    if (
+        int(keys.min()) >= _PACK_AXIS_MIN
+        and int(keys.max()) <= _PACK_AXIS_MAX
+    ):
+        packed = (
+            ((keys[:, 0] + _PACK_AXIS_BIAS) << 42)
+            | ((keys[:, 1] + _PACK_AXIS_BIAS) << 21)
+            | (keys[:, 2] + _PACK_AXIS_BIAS)
+        )
+        return packed.tolist()
+    return [tuple(row) for row in keys.tolist()]
+
+
+def build_voxel_index(voxel_keys):
+    """Build a key -> row dict outside the node lock for O(1) map swaps."""
+    packed = _pack_voxel_keys(voxel_keys)
+    return dict(zip(packed, range(len(packed))))
+
+
 class LiveSemanticMapEngine:
     """Incremental voxel map with soft per-class observations.
 
@@ -346,6 +380,7 @@ class LiveSemanticMapEngine:
         self._capacity = 0
         self._n = 0
         self._xyz = np.empty((0, 3), dtype=np.float64)
+        self._keys = np.empty((0, 3), dtype=np.int64)
         self._counts = np.empty(0, dtype=np.uint32)
         self._scores = np.empty((0, self.num_classes), dtype=np.float32)
         self._votes = np.empty((0, self.num_classes), dtype=np.uint16)
@@ -420,10 +455,7 @@ class LiveSemanticMapEngine:
         return self._colors[:self._n].copy()
 
     def voxel_keys(self):
-        keys = np.empty((self._n, 3), dtype=np.int64)
-        for key, row in self._index.items():
-            keys[row] = key
-        return keys
+        return self._keys[:self._n].copy()
 
     # -- storage ------------------------------------------------------------
     def _ensure_capacity(self, required):
@@ -431,6 +463,7 @@ class LiveSemanticMapEngine:
             return
         capacity = max(required, max(1024, self._capacity * 2))
         xyz = np.empty((capacity, 3), dtype=np.float64)
+        keys = np.empty((capacity, 3), dtype=np.int64)
         counts = np.empty(capacity, dtype=np.uint32)
         scores = np.zeros((capacity, self.num_classes), dtype=np.float32)
         votes = np.zeros((capacity, self.num_classes), dtype=np.uint16)
@@ -440,6 +473,7 @@ class LiveSemanticMapEngine:
         colors = np.empty((capacity, 3), dtype=np.uint8)
         if self._n:
             xyz[:self._n] = self._xyz[:self._n]
+            keys[:self._n] = self._keys[:self._n]
             counts[:self._n] = self._counts[:self._n]
             scores[:self._n] = self._scores[:self._n]
             votes[:self._n] = self._votes[:self._n]
@@ -447,7 +481,7 @@ class LiveSemanticMapEngine:
             labels[:self._n] = self._labels[:self._n]
             confidence[:self._n] = self._confidence[:self._n]
             colors[:self._n] = self._colors[:self._n]
-        self._xyz, self._counts = xyz, counts
+        self._xyz, self._keys, self._counts = xyz, keys, counts
         self._scores, self._observations = scores, observations
         self._votes = votes
         self._labels, self._confidence = labels, confidence
@@ -505,9 +539,10 @@ class LiveSemanticMapEngine:
         for axis in range(3):
             sums[:, axis] = np.bincount(
                 inverse, weights=points[:, axis], minlength=len(unique_keys))
+        packed_keys = _pack_voxel_keys(unique_keys)
+        index_get = self._index.get
         rows = np.fromiter(
-            (self._index.get((int(key[0]), int(key[1]), int(key[2])), -1)
-             for key in unique_keys),
+            (index_get(key, -1) for key in packed_keys),
             dtype=np.int64, count=len(unique_keys))
         existing = rows >= 0
         new_mask = ~existing
@@ -525,7 +560,9 @@ class LiveSemanticMapEngine:
         if new_count:
             start = self._n
             stop = start + new_count
+            new_keys = unique_keys[new_mask]
             self._xyz[start:stop] = sums[new_mask] / counts[new_mask, None]
+            self._keys[start:stop] = new_keys
             self._counts[start:stop] = counts[new_mask].astype(np.uint32)
             self._scores[start:stop] = 0.0
             self._votes[start:stop] = 0
@@ -533,8 +570,8 @@ class LiveSemanticMapEngine:
             self._labels[start:stop] = 0
             self._confidence[start:stop] = 0.0
             self._colors[start:stop] = self._palette[0]
-            for offset, key in enumerate(unique_keys[new_mask]):
-                self._index[(int(key[0]), int(key[1]), int(key[2]))] = start + offset
+            new_packed = [packed_keys[i] for i in np.flatnonzero(new_mask)]
+            self._index.update(zip(new_packed, range(start, stop)))
             self._n = stop
         return new_count
 
@@ -869,14 +906,21 @@ class LiveSemanticMapEngine:
         labels,
         confidence,
         colors,
+        prebuilt_index=None,
     ):
-        """Replace the active global voxel map with reassembled submap arrays."""
+        """Replace the active global voxel map with reassembled submap arrays.
+
+        When ``prebuilt_index`` (from :func:`build_voxel_index`) is supplied,
+        array references are swapped directly in O(1) without copying or
+        rebuilding the hash table under lock.
+        """
         n = int(len(xyz))
-        self._capacity = 0
-        self._n = 0
-        self._index = {}
         if n == 0:
+            self._capacity = 0
+            self._n = 0
+            self._index = {}
             self._xyz = np.empty((0, 3), dtype=np.float64)
+            self._keys = np.empty((0, 3), dtype=np.int64)
             self._counts = np.empty(0, dtype=np.uint32)
             self._scores = np.empty((0, self.num_classes), dtype=np.float32)
             self._votes = np.empty((0, self.num_classes), dtype=np.uint16)
@@ -885,19 +929,20 @@ class LiveSemanticMapEngine:
             self._confidence = np.empty(0, dtype=np.float32)
             self._colors = np.empty((0, 3), dtype=np.uint8)
             return
-        self._ensure_capacity(n)
-        self._xyz[:n] = np.asarray(xyz, dtype=np.float64)
-        self._counts[:n] = np.asarray(counts, dtype=np.uint32)
-        self._scores[:n] = np.asarray(scores, dtype=np.float32)
-        self._votes[:n] = np.asarray(votes, dtype=np.uint16)
-        self._observations[:n] = np.asarray(observations, dtype=np.uint32)
-        self._labels[:n] = np.asarray(labels, dtype=np.uint8)
-        self._confidence[:n] = np.asarray(confidence, dtype=np.float32)
-        self._colors[:n] = np.asarray(colors, dtype=np.uint8)
-        keys = np.asarray(voxel_keys, dtype=np.int64)
-        self._index = {
-            (int(k[0]), int(k[1]), int(k[2])): idx for idx, k in enumerate(keys)
-        }
+        keys = np.ascontiguousarray(voxel_keys, dtype=np.int64)
+        self._xyz = np.ascontiguousarray(xyz, dtype=np.float64)
+        self._keys = keys
+        self._counts = np.ascontiguousarray(counts, dtype=np.uint32)
+        self._scores = np.ascontiguousarray(scores, dtype=np.float32)
+        self._votes = np.ascontiguousarray(votes, dtype=np.uint16)
+        self._observations = np.ascontiguousarray(observations, dtype=np.uint32)
+        self._labels = np.ascontiguousarray(labels, dtype=np.uint8)
+        self._confidence = np.ascontiguousarray(confidence, dtype=np.float32)
+        self._colors = np.ascontiguousarray(colors, dtype=np.uint8)
+        self._index = (
+            prebuilt_index if prebuilt_index is not None else build_voxel_index(keys)
+        )
+        self._capacity = n
         self._n = n
 
     def denoise_labels(self):
@@ -1153,6 +1198,8 @@ class LiveSemanticFusionNode:
         self.args = args
         self.rospy = rospy
         self.lock = threading.RLock()
+        self._raw_odom_lock = threading.RLock()
+        self._raw_lio_diverged_reason = None
         self.first_odom = False
         self.first_cloud = False
         self.ready_written = False
@@ -1231,7 +1278,7 @@ class LiveSemanticFusionNode:
                 class_config=engine.class_config,
                 t_lidar_camera=engine.t_lidar_camera,
                 max_gap_ms=engine.max_gap_ns / 1e6,
-                max_odoms=max(600, engine.max_odoms),
+                max_odoms=max(2400, engine.max_odoms),
                 odom_guard_enabled=engine.odom_guard_enabled,
                 odom_z_min=-80.0,
                 odom_z_max=80.0,
@@ -1263,6 +1310,9 @@ class LiveSemanticFusionNode:
                 isolated_min_neighbors=int(
                     getattr(args, "isolated_min_neighbors", 3)
                 ),
+                isolated_coarse_scale=int(
+                    getattr(args, "isolated_coarse_scale", 2)
+                ),
                 filter_underground_below_m=float(
                     getattr(args, "filter_underground_below_m", 0.0)
                 ),
@@ -1290,11 +1340,11 @@ class LiveSemanticFusionNode:
         }
         self.subscribers = [
             rospy.Subscriber("/cloud_registered", PointCloud2,
-                             self.cloud_callback, queue_size=4,
+                             self.cloud_callback, queue_size=30,
                              tcp_nodelay=True),
             rospy.Subscriber("/Odometry", Odometry,
                              self.raw_lio_odom_callback if self.gnss_fusion else self.odom_callback,
-                             queue_size=20, tcp_nodelay=True),
+                             queue_size=200, tcp_nodelay=True),
             rospy.Subscriber("/uav/rgb/camera_info", CameraInfo,
                              self.camera_info_callback, queue_size=10),
             rospy.Subscriber("/uav/semantic_segmentation/class_id", Image,
@@ -1310,7 +1360,7 @@ class LiveSemanticFusionNode:
                     getattr(args, "gnss_odom_topic", "/callis/lio_gnss/odometry"),
                     Odometry,
                     self.odom_callback,
-                    queue_size=20,
+                    queue_size=200,
                     tcp_nodelay=True,
                 ),
                 rospy.Subscriber(
@@ -1413,11 +1463,20 @@ class LiveSemanticFusionNode:
         if self._latest_fused_odom is None or self._raw_lio_engine is None:
             return
         fused_stamp, fused_xyz, fused_quat = self._latest_fused_odom
-        synced = compute_t_map_cam_synced(
-            self._raw_lio_engine, fused_stamp, fused_xyz, fused_quat
-        )
+        with self._raw_odom_lock:
+            synced = compute_t_map_cam_synced(
+                self._raw_lio_engine, fused_stamp, fused_xyz, fused_quat
+            )
         if synced is not None:
             self._latest_t_map_cam = synced
+
+    def _sync_raw_lio_divergence(self):
+        with self._raw_odom_lock:
+            reason = self._raw_lio_diverged_reason
+        if reason is not None and not self.engine.odom_diverged:
+            self.engine.odom_diverged = True
+            if self.engine.odom_divergence_reason is None:
+                self.engine.odom_divergence_reason = reason
 
     def raw_lio_odom_callback(self, message):
         stamp = message.header.stamp.to_nsec()
@@ -1426,22 +1485,21 @@ class LiveSemanticFusionNode:
         xyz = np.asarray([position.x, position.y, position.z], dtype=np.float64)
         quat = np.asarray([quaternion.x, quaternion.y,
                            quaternion.z, quaternion.w], dtype=np.float64)
-        with self.lock:
+        # Never acquire self.lock here so /Odometry ingestion is never starved
+        # by map reassembly, publishing, or RGB fusion.
+        with self._raw_odom_lock:
             accepted = self._raw_lio_engine.add_odom(stamp, xyz, quat)
             if not accepted:
-                self.engine.odom_diverged = True
-                if self.engine.odom_divergence_reason is None:
-                    self.engine.odom_divergence_reason = (
-                        self._raw_lio_engine.odom_divergence_reason
-                    )
+                self._raw_lio_diverged_reason = (
+                    self._raw_lio_engine.odom_divergence_reason
+                )
                 self.rospy.logerr_throttle(
                     2,
                     "Odometry divergence detected on raw LIO (%s); freezing semantic map updates",
-                    self.engine.odom_divergence_reason,
+                    self._raw_lio_diverged_reason,
                 )
                 return
             self._latest_raw_lio = (stamp, xyz, quat)
-            self._update_t_map_cam()
 
     def gnss_stats_callback(self, message):
         try:
@@ -1599,6 +1657,7 @@ class LiveSemanticFusionNode:
             merged = self.submap_store.reassemble(
                 stamps, positions, quats, chunks_snapshot=chunks_snapshot
             )
+            prebuilt_index = build_voxel_index(merged["voxel_keys"])
         except RuntimeError:
             with self.lock:
                 self._reassemble_in_progress = False
@@ -1619,6 +1678,7 @@ class LiveSemanticFusionNode:
                 merged["labels"],
                 merged["confidence"],
                 merged["colors"],
+                prebuilt_index=prebuilt_index,
             )
             self._last_reassemble_positions = positions
             self._last_reassemble_chunk_count = snap_chunk_count
@@ -1629,10 +1689,11 @@ class LiveSemanticFusionNode:
             reassemble_idx = self._reassemble_count
 
         self.rospy.loginfo(
-            "Reassembled global semantic map #%d (async, %.1f ms) from %d submap chunks -> %d voxels "
+            "Reassembled global semantic map #%d (async, %.1f ms) [backend=%s] from %d submap chunks -> %d voxels "
             "(sparse_filtered=%d, ug_filtered=%d, isolated_filtered=%d, denoised=%d, smoothed=%d, motion_gated_scans=%d)",
             reassemble_idx,
             elapsed_ms,
+            merged.get("backend", "python"),
             merged["chunk_count"],
             merged["voxel_count"],
             int(merged.get("filtered_sparse_voxels", 0)),
@@ -1747,6 +1808,7 @@ class LiveSemanticFusionNode:
             return
         stamp_ns = message.header.stamp.to_nsec()
         with self.lock:
+            self._sync_raw_lio_divergence()
             if self._lio_degraded:
                 self.engine.rejected_scan_count += 1
                 self.rospy.logwarn_throttle(
@@ -1774,7 +1836,8 @@ class LiveSemanticFusionNode:
                 )
                 return
             if self.gnss_fusion:
-                t_lio = self._raw_lio_engine.interpolate_odom(stamp_ns)
+                with self._raw_odom_lock:
+                    t_lio = self._raw_lio_engine.interpolate_odom(stamp_ns)
                 if t_lio is None:
                     self.engine.rejected_scan_count += 1
                     self.first_cloud = True
@@ -1857,6 +1920,7 @@ class LiveSemanticFusionNode:
                 except ValueError:
                     self.rospy.logwarn_throttle(5, "Invalid CameraInfo K")
                     return
+                self._sync_raw_lio_divergence()
                 if self._lio_degraded:
                     self.fusion_queue.clear()
                     return
@@ -1869,7 +1933,8 @@ class LiveSemanticFusionNode:
                     self.rospy.logwarn_throttle(
                         5, "Skipped semantic fusion: %s", result.get("reason"))
                 if self.gnss_fusion and self.submap_store is not None:
-                    t_lio = self._raw_lio_engine.interpolate_odom(stamp)
+                    with self._raw_odom_lock:
+                        t_lio = self._raw_lio_engine.interpolate_odom(stamp)
                     if t_lio is not None:
                         self.submap_store.fuse_semantic_frame(
                             stamp, t_lio, class_ids, confidence, k)
@@ -1976,6 +2041,8 @@ def build_parser():
                         help="drop isolated single-hit stray geometry voxels on submap reassembly")
     parser.add_argument("--isolated-min-neighbors", type=int, default=3,
                         help="minimum coarse-grid 3x3x3 neighbours required to keep a 1-hit voxel")
+    parser.add_argument("--isolated-coarse-scale", type=int, default=2,
+                        help="coarse-grid cell factor for isolated-geometry filter (e.g. 3 at 0.05 m = 0.15 m)")
     parser.add_argument("--filter-underground-below-m", type=float, default=0.0,
                         help="drop voxels deeper than this many metres below local ground (0 disables)")
     parser.add_argument("--smooth-semantic-passes", type=int, default=0,

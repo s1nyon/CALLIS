@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import queue
 import sys
 import threading
 
@@ -13,7 +14,7 @@ import rospy
 import tf2_ros
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import NavSatFix
+from sensor_msgs.msg import NavSatFix, PointCloud2
 from std_msgs.msg import String
 
 _SCRIPT_DIR = Path(__file__).resolve().parent
@@ -27,8 +28,36 @@ from gnss_fusion_core import (  # noqa: E402
     make_se3,
     quat_xyzw_to_rot,
     rot_to_quat_xyzw,
+    rot_z,
     rpy_to_rot,
 )
+from submap_loop_closure import LoopClosureConfig, SubmapLoopDetector  # noqa: E402
+
+
+def _pointcloud2_to_xyz_fast(msg: PointCloud2) -> np.ndarray:
+    """Zero-copy NumPy extraction of finite (N, 3) float64 XYZ from PointCloud2."""
+    n_pts = int(msg.width) * int(msg.height)
+    if n_pts <= 0 or msg.point_step <= 0 or not msg.data:
+        return np.empty((0, 3), dtype=np.float64)
+    offsets = {}
+    for field in msg.fields:
+        if field.name in ("x", "y", "z") and field.datatype == 7:  # FLOAT32
+            offsets[field.name] = int(field.offset)
+    if len(offsets) != 3:
+        return np.empty((0, 3), dtype=np.float64)
+    endian = ">" if msg.is_bigendian else "<"
+    dtype = np.dtype(
+        {
+            "names": ["x", "y", "z"],
+            "formats": [endian + "f4", endian + "f4", endian + "f4"],
+            "offsets": [offsets["x"], offsets["y"], offsets["z"]],
+            "itemsize": int(msg.point_step),
+        }
+    )
+    arr = np.frombuffer(msg.data, dtype=dtype, count=n_pts)
+    xyz = np.column_stack((arr["x"], arr["y"], arr["z"])).astype(np.float64, copy=False)
+    finite = np.all(np.isfinite(xyz), axis=1)
+    return xyz[finite]
 
 
 def _load_t_base_lidar(sensor_frames_path: str, lidar_install: str) -> np.ndarray:
@@ -55,6 +84,8 @@ class LioGnssFusionNode:
         self.sensor_frames = rospy.get_param("~sensor_frames", "")
         keyframe_dist_m = float(rospy.get_param("~keyframe_dist_m", 1.8))
         synthetic_noise = bool(rospy.get_param("~synthetic_noise", False))
+        self.enable_loop_closure = bool(rospy.get_param("~enable_loop_closure", True))
+        self.cloud_topic = rospy.get_param("~cloud_topic", "/cloud_registered")
 
         t_base_lidar = _load_t_base_lidar(self.sensor_frames, self.lidar_install)
         self.graph = LioGnssPoseGraph(
@@ -63,6 +94,25 @@ class LioGnssFusionNode:
             keyframe_dist_m=keyframe_dist_m,
             synthetic_noise=SyntheticGnssNoiseConfig(enabled=synthetic_noise),
         )
+        self.loop_detector = (
+            SubmapLoopDetector(
+                LoopClosureConfig(
+                    min_inlier_ratio=0.65,
+                    max_inlier_rmse_m=0.28,
+                    max_corr_xy_m=1.8,
+                    max_corr_yaw_deg=8.0,
+                )
+            )
+            if self.enable_loop_closure
+            else None
+        )
+        self._cloud_lock = threading.Lock()
+        self._latest_cloud_msg = None
+        self._latest_cloud_stamp_ns = 0
+        self._last_lc_kf_id = -1
+        self._lc_stop = threading.Event()
+        self._lc_queue: "queue.Queue" = queue.Queue(maxsize=4)
+        self._lc_thread = None
         self.lock = threading.Lock()
         self._anchor_logged = False
         self._align_logged = False
@@ -80,16 +130,76 @@ class LioGnssFusionNode:
         self.lio_sub = rospy.Subscriber(
             self.lio_topic, Odometry, self.lio_callback, queue_size=50, tcp_nodelay=True
         )
+        self.cloud_sub = (
+            rospy.Subscriber(
+                self.cloud_topic, PointCloud2, self.cloud_callback, queue_size=2, tcp_nodelay=True
+            )
+            if self.enable_loop_closure
+            else None
+        )
+        if self.loop_detector is not None:
+            self._lc_thread = threading.Thread(
+                target=self._loop_closure_worker, name="lio_gnss_loop_worker", daemon=True
+            )
+            self._lc_thread.start()
         self.stats_timer = rospy.Timer(rospy.Duration(1.0), self.publish_stats)
         rospy.on_shutdown(self.on_shutdown)
 
         rospy.loginfo(
-            "LIO-GNSS fusion ready: lio=%s, gnss=%s, map_frame=%s, synthetic_noise=%s",
+            "LIO-GNSS fusion ready: lio=%s, gnss=%s, map_frame=%s, synthetic_noise=%s, loop_closure=%s",
             self.lio_topic,
             self.gnss_topic,
             self.map_frame,
             synthetic_noise,
+            self.enable_loop_closure,
         )
+
+    def cloud_callback(self, msg: PointCloud2) -> None:
+        if not self.enable_loop_closure:
+            return
+        stamp_ns = msg.header.stamp.to_nsec() if msg.header.stamp.to_nsec() > 0 else rospy.Time.now().to_nsec()
+        # O(1) cache only; actual NumPy decoding happens lazily in the background
+        # loop-closure worker strictly on new keyframes so odom never stalls.
+        with self._cloud_lock:
+            self._latest_cloud_msg = msg
+            self._latest_cloud_stamp_ns = int(stamp_ns)
+
+    def _loop_closure_worker(self) -> None:
+        while not self._lc_stop.is_set() and not rospy.is_shutdown():
+            try:
+                job = self._lc_queue.get(timeout=0.25)
+            except queue.Empty:
+                continue
+            if job is None:
+                break
+            kf_id, stamp_ns, p_map, q_map, t_lio, cloud_msg, poses_dict = job
+            try:
+                pts_cam = _pointcloud2_to_xyz_fast(cloud_msg)
+                if pts_cam.shape[0] < 30:
+                    continue
+                r_map = quat_xyzw_to_rot(q_map)
+                yaw_map = float(np.arctan2(r_map[1, 0], r_map[0, 0]))
+                t_map_lidar = make_se3(r_map, p_map)
+                t_map_cam = t_map_lidar @ invert_se3(t_lio)
+                pts_map = pts_cam @ t_map_cam[:3, :3].T + t_map_cam[:3, 3]
+                pts_local = (pts_map - p_map) @ rot_z(-yaw_map).T
+                self.loop_detector.add_keyframe_scan(kf_id, stamp_ns, pts_local, p_map, q_map)
+                if kf_id - self._last_lc_kf_id < 5:
+                    continue
+                lc = self.loop_detector.detect_loop(kf_id, poses_dict)
+                if lc is not None and lc.accepted:
+                    with self.lock:
+                        added = self.graph.add_loop_closure(
+                            lc.kf_i, lc.kf_j, lc.rel_dp_in_i_frame, lc.rel_dyaw_rad
+                        )
+                    if added:
+                        self._last_lc_kf_id = kf_id
+                        rospy.loginfo(
+                            "LIO-GNSS accepted 4-DoF loop closure kf %d <-> %d (fitness=%.2f, rmse=%.3fm)",
+                            lc.kf_i, lc.kf_j, lc.fitness, lc.rmse_m,
+                        )
+            except Exception as exc:
+                rospy.logwarn_throttle(5.0, "Async loop-closure worker error: %s", exc)
 
     def gnss_callback(self, msg: NavSatFix) -> None:
         if msg.status.status < 0:
@@ -128,6 +238,7 @@ class LioGnssFusionNode:
 
         with self.lock:
             was_aligned = self.graph.aligned
+            prev_kf_count = len(self.graph.keyframes)
             p_map, q_map, optimized = self.graph.add_lio_odom(stamp_ns, p_lio, q_lio)
             if self.graph.aligned and not was_aligned and not self._align_logged:
                 self._align_logged = True
@@ -137,7 +248,44 @@ class LioGnssFusionNode:
                     self.graph.alignment_rmse_m,
                     sum(1 for kf in self.graph.keyframes if kf.gnss_enu is not None),
                 )
+            lc_job = None
+            if (
+                self.loop_detector is not None
+                and self.graph.aligned
+                and len(self.graph.keyframes) > prev_kf_count
+            ):
+                with self._cloud_lock:
+                    cloud_msg = self._latest_cloud_msg
+                    cloud_stamp_ns = self._latest_cloud_stamp_ns
+                if cloud_msg is not None and abs(int(stamp_ns) - cloud_stamp_ns) <= 350_000_000:
+                    kf = self.graph.keyframes[-1]
+                    poses_dict = {
+                        item.kf_id: (item.p_map.copy(), item.q_map.copy())
+                        for item in self.graph.keyframes
+                    }
+                    lc_job = (
+                        kf.kf_id,
+                        kf.stamp_ns,
+                        kf.p_map.copy(),
+                        kf.q_map.copy(),
+                        kf.t_lio.copy(),
+                        cloud_msg,
+                        poses_dict,
+                    )
             kf_payload = self.graph.keyframe_poses_payload() if optimized else None
+
+        if lc_job is not None:
+            try:
+                self._lc_queue.put_nowait(lc_job)
+            except queue.Full:
+                try:
+                    self._lc_queue.get_nowait()
+                except queue.Empty:
+                    pass
+                try:
+                    self._lc_queue.put_nowait(lc_job)
+                except queue.Full:
+                    pass
 
         odom = Odometry()
         odom.header.stamp = stamp
@@ -180,6 +328,11 @@ class LioGnssFusionNode:
         self.stats_pub.publish(String(data=json.dumps(payload, separators=(",", ":"))))
 
     def on_shutdown(self) -> None:
+        self._lc_stop.set()
+        try:
+            self._lc_queue.put_nowait(None)
+        except queue.Full:
+            pass
         with self.lock:
             payload = self.graph.stats_dict()
         rospy.loginfo("LIO-GNSS fusion shutdown stats: %s", json.dumps(payload, sort_keys=True))

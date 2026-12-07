@@ -15,6 +15,7 @@ Published topics (original camera header is preserved):
 Gazebo/RViz; ``--ready-file`` is written after the first published frame.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -26,11 +27,77 @@ from threading import Lock
 import numpy as np
 from PIL import Image
 import torch
+import torch.nn as nn
 import torch.nn.functional as F
 
 from unet_inference import (
     checkpoint_input_size, load_checkpoint,
 )
+
+
+def _sha256_file(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class _ConvNeXtClipAdapter(nn.Module):
+    """Wraps OpenVocabAerialSegmenter so it exposes the exact UNet [B, C, H, W] interface."""
+
+    def __init__(self, checkpoint_path, expected_sha, device):
+        super().__init__()
+        actual_sha = _sha256_file(checkpoint_path)
+        if str(expected_sha).lower() != actual_sha.lower():
+            raise ValueError(
+                f"checkpoint sha256 mismatch for {checkpoint_path}: "
+                f"expected {expected_sha}, got {actual_sha}"
+            )
+        ckpt = torch.load(Path(checkpoint_path), map_location="cpu", weights_only=False)
+        from open_vocab_convnext_fpn import (
+            CLIP_MEAN,
+            CLIP_STD,
+            OpenVocabAerialSegmenter,
+        )
+
+        self.segmenter = OpenVocabAerialSegmenter(
+            model_name=str(ckpt.get("model_name", "convnext_base_w")),
+            pretrained=str(ckpt.get("pretrained", "laion2b_s13b_b82k_augreg")),
+            fpn_dim=int(ckpt.get("fpn_dim", 256)),
+            device=device,
+            input_size=max(int(ckpt.get("input_height", 384)), int(ckpt.get("input_width", 512))),
+        )
+        self.segmenter.decoder.load_state_dict(ckpt["decoder_state_dict"], strict=True)
+        self.segmenter.eval()
+        self.register_buffer(
+            "text_prototypes",
+            ckpt["text_prototypes"].detach().to(device=device, dtype=torch.float32),
+        )
+        self.register_buffer(
+            "clip_mean",
+            torch.tensor(CLIP_MEAN, device=device, dtype=torch.float32).view(1, 3, 1, 1),
+        )
+        self.register_buffer(
+            "clip_std",
+            torch.tensor(CLIP_STD, device=device, dtype=torch.float32).view(1, 3, 1, 1),
+        )
+        self.logit_scale = float(ckpt.get("logit_scale", 22.0))
+        self.checkpoint_metadata = {
+            "input_height": int(ckpt.get("input_height", 384)),
+            "input_width": int(ckpt.get("input_width", 512)),
+            "semantic_ids_by_channel": list(ckpt["semantic_ids_by_channel"]),
+            "model_config": {"out_channels": int(len(ckpt["semantic_ids_by_channel"]))},
+            "architecture": "convnext_clip_fpn",
+        }
+        self.dropout_p = 0.0
+
+    def forward(self, x):
+        normed = (x - self.clip_mean) / self.clip_std
+        use_amp = normed.device.type == "cuda"
+        with torch.autocast(device_type=normed.device.type, dtype=torch.float16, enabled=use_amp):
+            dense, _ = self.segmenter.forward_dense_features(normed)
+        return self.logit_scale * torch.einsum("bdhw,cd->bchw", dense.float(), self.text_prototypes)
 
 CAMERA_TOPIC = "/uav/rgb/image_raw/compressed"
 CLASS_ID_TOPIC = "/uav/semantic_segmentation/class_id"
@@ -139,7 +206,11 @@ class SemanticSegmentationEngine:
             torch.set_num_interop_threads(1)
         except RuntimeError:
             pass
-        self.model = load_checkpoint(checkpoint_path, str(expected_sha), device=self.device)
+        self.architecture = str(config.get("architecture", "unet"))
+        if self.architecture == "convnext_clip_fpn":
+            self.model = _ConvNeXtClipAdapter(checkpoint_path, str(expected_sha), device=self.device)
+        else:
+            self.model = load_checkpoint(checkpoint_path, str(expected_sha), device=self.device)
         metadata = self.model.checkpoint_metadata
         model_config = metadata.get("model_config", {})
         self.out_channels = int(model_config.get("out_channels", 1))
