@@ -1,6 +1,6 @@
 # Callis 仓库工作指引（双线并行 Monorepo 规范）
 
-在 Callis 中开始任何任务时，先阅读本文件，再进行分析、修改或运行。涉及高空真实项目指标与选型时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及大创低空协同项目时查阅 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
+**强制阅读**：每次 AI 开发、重构或运行实验前**必须先通读本文件**，严格遵守双线隔离原则、**`dsh` 写代码 + 主 Agent 审阅验收**的默认开发工作模式，以及**每次任务交付图文并茂 Markdown 报告（首段先给综合评价）**的交付规范。涉及高空真实项目指标与选型时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及大创低空协同项目时查阅 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
 
 ## 1. 双线并行架构原则（唯一主干 `main` + Profile 隔离）
 
@@ -11,7 +11,7 @@
 - **跨线隔离约束**：
   - 修改 `[shared]` 共享模块时，**必须通过参数/Profile 区分行为，不得硬编码单一航高或传感器假设，不得破坏另一条线的默认参数与单测**。
   - 修改 `[high-alt]` 专属模块时，不得引入对 `[low-alt]` 包的依赖；反之亦然。
-  - **交付防泄露红线**：`high-alt` 真实项目交付包严禁混入大创专属模块（`callis_vlm`、`callis_active_recon`、`callis_semantic_sandbox`、`callis_lio_mapping`、`callis_uav_local_planning` 及宣讲 PPT）；`low-alt` 大创交付包严禁混入 `doc/source.pdf`、`方案设备清单及价格对照.docx` 及 `high-alt` 专属模块。交付必须通过 `scripts/export_deliverable.py` 执行清单审计。
+  - **交付防泄露红线**：`high-alt` 真实项目交付包严禁混入大创专属模块（`callis_vlm`、`callis_active_recon`、`callis_semantic_sandbox`、`callis_lio_mapping`、`callis_uav_local_planning`、`callis_ugv_nav` 及宣讲 PPT）；`low-alt` 大创交付包严禁混入 `doc/source.pdf`、`方案设备清单及价格对照.docx` 及 `high-alt` 专属模块。交付必须通过 `scripts/export_deliverable.py` 执行清单审计。
 
 ## 2. 模块归属索引
 
@@ -30,6 +30,7 @@
 | **`[low-alt]`** | [callis_lio_mapping](catkin_ws/src/callis_lio_mapping/README.md) | 低空 `FAST-LIO2` + 异步 GNSS 位姿图融合消漂移。 |
 | **`[low-alt]`** | [callis_uav_local_planning](catkin_ws/src/callis_uav_local_planning/README.md) | 低空 `SUPER` 三维局部避障与 PX4 桥接。 |
 | **`[low-alt]`** | [callis_semantic_sandbox](catkin_ws/src/callis_semantic_sandbox/README.md) / [callis_vlm](catkin_ws/src/callis_vlm/README.md) / [callis_active_recon](catkin_ws/src/callis_active_recon/README.md) | 三维语义沙盒、Qwen LLM/VLM 客户端、主动补扫调度与 Web 控制台（及后续大创低空协同扩展）。 |
+| **`[low-alt]`** | [callis_ugv_nav](catkin_ws/src/callis_ugv_nav/README.md) | 低空空地协同地面无人车（Husky）2.5D 语义代价图、语义 A\* 规划、2D 激光避障与盲区协同侦察调度。 |
 
 ## 3. 代码、仿真产物与数据归档规范
 
@@ -42,18 +43,21 @@
 - **模型资产**：统一放在 `artifacts/models/`，从模块配置指定路径及 SHA-256。
 - **数据保全**：默认保留可复现实验所需的原始数据、标注、权重和记录；新一轮回放和导出写到新目录，不得覆盖旧实验。
 
-## 4. 本地 `dsh` 协作调用规范
+## 4. 默认开发协作模式：`dsh` 写代码 + 主 Agent 审阅验收
 
-需要并行编写独立算法模块或单个自包含节点时，可调用本机 `@deepseek-ai/dsh`（`headless` profile，配置位于 `~/.dsh/profiles/headless/cordis.patch.yml`，默认 `reasoning: medium`）：
+**默认开发分工（每次写代码前必须遵循）**：
+- **代码编写交给本地 `dsh`**：凡涉及新写或大幅修改算法模块、ROS 节点、核心脚本与单元测试，**默认优先调用本机 `@deepseek-ai/dsh`**（`headless` profile，配置位于 `~/.dsh/profiles/headless/cordis.patch.yml`，默认 `reasoning: medium`）执行编写，可按独立文件并行派发：
 
 ```bash
 export PATH="$HOME/.nvm/versions/node/v24.16.0/bin:$PATH"
 "$HOME/.npm/_npx/1e7f6d9597241db0/node_modules/.bin/dsh" --profile headless "<精炼任务指令>"
 ```
 
-- 提示词作为位置参数直接传入，**不要加 `-p` 标志**。
-- 单次任务限定 **1 个（最多 2 个强相关）文件**，直接给出目标路径、接口签名、数学约定与 Profile 归属，要求不要全仓搜索，且**不要指定严格行数上限**。
-- 目标文件落盘后若 `dsh` 进入冗长自检循环应及时终止，由主 Agent 规范权限（脚本 `755`、库/测试 `644`）并自行验收。
+- **主 Agent 负责架构约束、逐文件代码审阅与验收修复**：
+  - 派发约束：提示词作为位置参数直接传入，**不要加 `-p` 标志**；单次任务限定 **1 个（最多 2 个强相关）文件**，直接给出目标路径、接口签名、坐标/数学约定与 Profile 归属，要求不要全仓搜索，且**不要指定严格行数上限**。
+  - 及时收口：目标文件落盘后若 `dsh` 进入冗长自检循环应及时终止，由主 Agent 规范权限（脚本 `755`、库/测试/配置 `644`）。
+  - **强制逐文件审阅**：主 Agent 必须通读 `dsh` 产出的核心代码，重点核查跨模块接口字段名一致性、坐标与符号约定（如 ROS 消息属性提取、图像 Y 轴方向、控制律正负号）、跨线 Profile 隔离以及边界条件，发现缺陷由主 Agent 精准修复并通过编译、单测及实跑验收。
+  - 例外范围：小型配置/清单/launch/文档改动，或审阅后定位到的局部小修，由主 Agent 直接完成即可。
 
 ## 5. 双线回归与交付入口
 
@@ -76,3 +80,18 @@ export PATH="$HOME/.nvm/versions/node/v24.16.0/bin:$PATH"
 涉及三维几何建图、三维语义地图生成、地图融合/传输/压缩/拼接、质量评估、道路拓扑或空地协同导航时，在实际地图数据可用条件下，必须通过根目录 `visualization/` 提供高质量地图展示（优先复用，不得在各算法模块重复实现）。
 
 实验交付须来自真实实验结果（不得用后处理掩盖缺陷），包含三维斜俯视与必要全局俯视图、修改前后同视角对比、可视化配置与数据来源，并如实说明缺失、漂移与误分类。纯代码/文档/基础设施调整不强制重新生成地图展示。
+
+## 7. 任务交付格式规范（每次任务必交图文并茂 Markdown 报告）
+
+每次完成开发、重构、调优或仿真实验任务后，**必须向用户交付一份结构清晰、图文并茂的 Markdown 分析报告**（作为面向用户的 Markdown 交付文档，同时涉及新实验时同步落盘为对应实验目录下的 `REPORT.md`），并严格遵循以下组织顺序：
+
+1. **首先给出对本次任务的综合评价（置顶必写）**：
+   - 开篇第一部分必须先对本次任务完成质量给出客观、直接的综合评价（包含总体评级/结论、核心达成亮点、现存主要短板或风险点、结果可信度判断），禁止把评价藏在结尾或只报喜不报忧。
+2. **系统架构与改动解析（图文结合）**：
+   - 用 Mermaid 架构图/流程图/状态机图直观呈现模块关系与数据流；
+   - 简要列出关键新增/修改文件（附可点击链接）及主 Agent 审阅 `dsh` 代码时发现并修复的典型问题。
+3. **量化分析与真实可视化展示**：
+   - 使用结构化表格汇总单测、构建、防泄露审计与仿真/基准实测指标（含修改前后对比）；
+   - 涉及建图、感知、规划、导航或 UI 改动时，必须嵌入真实实验渲染图/代价图/截图（禁止手绘占位或后处理掩盖缺陷），并配简明图注说明物理含义。
+4. **未验证项、已知局限与下一步建议**：
+   - 如实注明本次实际跑通的命令入口、因环境/硬件/密钥条件未验证的部分，以及明确的后续优化方向。

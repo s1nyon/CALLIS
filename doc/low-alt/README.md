@@ -20,7 +20,7 @@
   - `catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json`
   - `catkin_ws/src/callis_sim/launch/start_low_alt.launch`
 - **专属 ROS 包**：
-  - `callis_lio_mapping`、`callis_uav_local_planning`
+  - `callis_lio_mapping`、`callis_uav_local_planning`、`callis_ugv_nav`
   - `callis_semantic_sandbox`、`callis_vlm`、`callis_active_recon`
 - **Overlay 构建**：`FAST_LIO` 与 `SUPER` 隔离在 `catkin_ws/.fast_lio` 与 `catkin_ws/.super`，容器内通过 `bash shfiles/build_low_alt_overlays.sh` 构建。
 
@@ -30,10 +30,11 @@
 # 基础 7 m SITL（容器：callis-low-alt-sitl）
 bash start.sh profile:=low_alt
 
-# 全城 7 m 实时三维语义建图 + SUPER 避障 + VLM 主动侦察
+# 全城 7 m 实时三维语义建图 + SUPER 避障 + VLM 主动侦察 + Husky 空地协同导航
 bash start.sh profile:=low_alt gui:=true live_semantic_mapping:=true gnss_fusion:=true \
   planner:=super survey_route:=catkin_ws/src/callis_uav_survey/config/callis_7m_small_city_sam_road.json \
-  active_recon:=vlm recon_budget_s:=300 standby_after_recon:=true
+  active_recon:=vlm recon_budget_s:=300 standby_after_recon:=true \
+  spawn_ugv:=true ugv_nav:=true ugv_goal:=42,44
 
 # 导出大创比赛纯净交付/展示包（强制审计并剔除采购/涉密文档及 high-alt 专属包）
 python3 scripts/export_deliverable.py --profile low_alt --output deliverables/

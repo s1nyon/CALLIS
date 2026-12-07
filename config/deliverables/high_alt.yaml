@@ -51,6 +51,7 @@ forbidden_patterns:
   - "catkin_ws/src/callis_semantic_sandbox/**"
   - "catkin_ws/src/callis_uav_local_planning/**"
   - "catkin_ws/src/callis_lio_mapping/**"
+  - "catkin_ws/src/callis_ugv_nav/**"
   - "catkin_ws/src/callis_ground_projection_2d/**"
   - "shfiles/start_low_alt.sh"
   - "shfiles/build_low_alt_overlays.sh"
