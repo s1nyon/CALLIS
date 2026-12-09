@@ -3,7 +3,6 @@ global_costmap:
   robot_base_frame: base_link
   update_frequency: 2.0
   publish_frequency: 1.0
-  static_map: false
   rolling_window: false
   width: 240.0
   height: 240.0
@@ -24,9 +23,19 @@ global_costmap:
     max_soft_cost: 220
     unknown_cost_value: 140
     traversable_scale: 2.2
-    use_maximum: true
+    # Must overwrite (false) as plugin #1 on a non-rolling global_costmap;
+    # otherwise stale lethal cells and old InflationLayer halos (253/254) stay
+    # permanently fossilized in master_grid even after live map reassembly clears them.
+    use_maximum: false
+
+  # Keep global_costmap VLP-16 marking close-range (6.5 m) so long-range (>6.5 m)
+  # global routing follows the UAV semantic_layer cleanly without stamping shadowed
+  # far-range grazing rings behind parked vehicles (local_costmap still runs full 8 Hz VLP-16).
+  obstacle_layer:
+    obstacle_range: 6.5
+    raytrace_range: 8.5
 
   inflation_layer:
     enabled: true
     cost_scaling_factor: 3.5
-    inflation_radius: 1.25
+    inflation_radius: 1.05

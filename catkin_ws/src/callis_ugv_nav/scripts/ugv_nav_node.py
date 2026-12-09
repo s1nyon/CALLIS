@@ -388,30 +388,35 @@ def _labels_from_rgb(rgb: np.ndarray) -> np.ndarray:
         | (palette_rgb[:, 1].astype(np.uint32) << 8)
         | palette_rgb[:, 2].astype(np.uint32)
     )
-    exact: dict[int, int] = {}
+    labels = np.zeros(packed.shape[0], dtype=np.uint8)
+    matched = np.zeros(packed.shape[0], dtype=bool)
     for class_id, key in zip(palette_ids.tolist(), palette_packed.tolist()):
-        exact.setdefault(int(key), int(class_id))
+        hit = packed == int(key)
+        if np.any(hit):
+            labels[hit] = np.uint8(class_id)
+            matched |= hit
 
-    unique, inverse = np.unique(packed, return_inverse=True)
+    if np.all(matched):
+        return labels
+
+    unmatched_idx = np.flatnonzero(~matched)
+    unique, inverse = np.unique(packed[unmatched_idx], return_inverse=True)
     lookup = np.empty(unique.size, dtype=np.uint8)
     palette_i32 = palette_rgb.astype(np.int32, copy=False)
     for index, key in enumerate(unique.tolist()):
-        class_id = exact.get(int(key))
-        if class_id is None:
-            color = np.asarray(
-                (
-                    (int(key) >> 16) & 0xFF,
-                    (int(key) >> 8) & 0xFF,
-                    int(key) & 0xFF,
-                ),
-                dtype=np.int32,
-            )
-            delta = palette_i32 - color[None, :]
-            nearest = int(np.argmin(np.sum(delta * delta, axis=1)))
-            class_id = int(palette_ids[nearest])
-        lookup[index] = np.uint8(class_id)
-
-    return np.ascontiguousarray(lookup[inverse], dtype=np.uint8)
+        color = np.asarray(
+            (
+                (int(key) >> 16) & 0xFF,
+                (int(key) >> 8) & 0xFF,
+                int(key) & 0xFF,
+            ),
+            dtype=np.int32,
+        )
+        delta = palette_i32 - color[None, :]
+        nearest = int(np.argmin(np.sum(delta * delta, axis=1)))
+        lookup[index] = np.uint8(palette_ids[nearest])
+    labels[unmatched_idx] = lookup[inverse]
+    return labels
 
 
 def _msg_attr(message: Any, name: str, default: Any = None) -> Any:
@@ -672,6 +677,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="未知盲区比例超阈值时请求 UAV 主动补扫",
     )
     parser.add_argument(
+        "--scout-policy",
+        choices=("sequential", "leapfrog"),
+        default="sequential",
+        help="空地协同策略：sequential（范式 A 先探后行，确认全走廊连通后再发车）或 leapfrog（范式 C 并发蛙跳）",
+    )
+    parser.add_argument(
         "--output-dir",
         default="",
         help="Web 控制台产物目录（代价图 PNG、轨迹与摘要）",
@@ -691,6 +702,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--pose-topic",
         default="/callis/ugv/pose",
         help="UGV 位姿话题（默认：%(default)s）",
+    )
+    parser.add_argument(
+        "--localization-stats-topic",
+        default="/callis/ugv/localization_stats",
+        help="UGV 定位统计 JSON 话题（默认：%(default)s）",
     )
     parser.add_argument(
         "--scan-topic",
@@ -741,6 +757,29 @@ def build_parser() -> argparse.ArgumentParser:
         "--uav-status-topic",
         default="/callis/active_recon/status",
         help="UAV 补扫状态话题（默认：%(default)s）",
+    )
+    parser.add_argument(
+        "--sam-road-graph",
+        default="",
+        help="可选 SAM-Road 卫星路网 road_graph.json 路径；启用后优先沿路网规划 UAV 全局路线",
+    )
+    parser.add_argument(
+        "--map-origin-x",
+        type=float,
+        default=3.0,
+        help="callis_map 原点在 Gazebo/卫星世界坐标系中的 X 偏移（默认：3.0）",
+    )
+    parser.add_argument(
+        "--map-origin-y",
+        type=float,
+        default=0.0,
+        help="callis_map 原点在 Gazebo/卫星世界坐标系中的 Y 偏移（默认：0.0）",
+    )
+    parser.add_argument(
+        "--uav-cruise-altitude",
+        type=float,
+        default=7.0,
+        help="SAM-Road UAV 全局航线巡航高度（默认：7.0 m）",
     )
     return parser
 
@@ -937,6 +976,32 @@ def _parse_command_text(raw: Any) -> str | None:
             if isinstance(value, str) and value.strip():
                 return value.strip()
     return text
+
+
+def _summarize_localization_stats(raw: Any) -> dict[str, Any]:
+    """提取 UGV 定位遥测的关键诚实指标（纯函数，无 ROS 依赖）。"""
+
+    if not isinstance(raw, Mapping):
+        return {"localization_mode": "unknown"}
+    attempts = int(raw.get("reg_attempts", 0) or 0)
+    rejected = int(raw.get("reg_rejected", 0) or 0)
+    reject_ratio = raw.get("reg_reject_ratio")
+    if reject_ratio is None:
+        reject_ratio = (rejected / attempts) if attempts > 0 else 0.0
+    return {
+        "localization_mode": str(raw.get("localization_mode") or "reg"),
+        "locked": bool(raw.get("locked", False)),
+        "xy_rmse_m": float(raw.get("xy_rmse_m", 0.0) or 0.0),
+        "locked_xy_rmse_m": float(raw.get("locked_xy_rmse_m", 0.0) or 0.0),
+        "max_err_xy_m": float(raw.get("max_err_xy_m", 0.0) or 0.0),
+        "locked_max_err_xy_m": float(raw.get("locked_max_err_xy_m", 0.0) or 0.0),
+        "reg_attempts": attempts,
+        "reg_accepted": int(raw.get("reg_accepted", 0) or 0),
+        "reg_rejected": rejected,
+        "reg_reject_ratio": float(reject_ratio),
+        "consecutive_rejects": int(raw.get("consecutive_rejects", 0) or 0),
+        "relock_count": int(raw.get("relock_count", 0) or 0),
+    }
 
 
 def _parse_uav_status(raw: Any) -> dict:
@@ -1217,11 +1282,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     # Under move_base, costmap_2d's InflationLayer performs exact polygon
     # inflation. Keep raw semantic obstacle thickness minimal here to avoid
-    # double-inflating narrow roads/curbs.
+    # double-inflating narrow roads/curbs, and require >= 0.18 m 3D relief
+    # above local ground so flat z=0 pole/tree shadows on asphalt never seal
+    # off paved roads (while real cars/walls/trunks + Husky VLP-16 still trigger).
     mb_trav_cfg_dict = dict(traversability_cfg)
     if use_move_base:
         mb_trav_cfg_dict["robot_radius_m"] = 0.10
         mb_trav_cfg_dict["inflation_radius_m"] = 0.20
+        mb_trav_cfg_dict["hard_class_min_rel_z_m"] = 0.18
+        mb_trav_cfg_dict["clearance_include_unknown"] = False
 
     try:
         coordinator = coordinator_module.AirGroundCoordinator(
@@ -1278,7 +1347,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 max_goal_retries=5,
                 retry_backoff_s=2.5,
                 enable_uav_scout=bool(coordinator_cfg["enable_uav_scout"]),
-                scout_wait_timeout_s=max(25.0, min(wait_to, 45.0)),
+                scout_policy=str(args.scout_policy),
+                verified_confirm_count=2,
+                sequential_scout_timeout_s=120.0,
+                stagnation_timeout_s=28.0,
+                scout_wait_timeout_s=18.0,
+                hold_resume_cooldown_s=10.0,
             ),
             static_map_loaded=(static_map_xyz is not None),
         )
@@ -1288,7 +1362,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             mb_bridge.update_map_summary(road_cells, known_cells, mb_map_revision)
 
     scout_planner_mod = modules["scout_planner"]
-    scout_cfg = scout_planner_mod.CorridorScoutConfig()
+    planner_mod = modules["planner"]
+    scout_cfg = scout_planner_mod.CorridorScoutConfig(
+        lookahead_m=28.0,
+        overflight_past_m=12.0,
+        flank_sweep_offset_m=14.0,
+    )
+    scout_astar_cfg = planner_mod.PlannerConfig.from_dict(
+        {
+            **dict(planner_cfg),
+            "allow_unknown": True,
+            "snap_radius_m": 3.0,
+            "smooth_iterations": 1,
+            "line_of_sight_prune": True,
+            "max_expansions": 180000,
+        }
+    )
 
     output_dir = ""
     if args.output_dir:
@@ -1303,9 +1392,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.goal and initial_goal is None:
         rospy.logfatal("无法解析 --goal=%r，期望 'x,y'", args.goal)
         return 2
+    def _bridge_now_s() -> float:
+        try:
+            ros_t = float(rospy.get_time())
+            if math.isfinite(ros_t) and ros_t > 0.0:
+                return ros_t
+        except Exception:  # noqa: BLE001
+            pass
+        return 0.0
+
     if initial_goal is not None:
         if use_move_base and mb_bridge is not None:
-            mb_bridge.set_goal(initial_goal, "启动参数 --goal", time.monotonic())
+            mb_bridge.set_goal(initial_goal, "启动参数 --goal", _bridge_now_s())
         else:
             coordinator.set_goal(initial_goal, "启动参数 --goal", time.monotonic())
 
@@ -1337,14 +1435,47 @@ def main(argv: Sequence[str] | None = None) -> int:
     uav_mission_pub = rospy.Publisher(
         args.uav_mission_topic, String, queue_size=1, latch=True
     )
+    sam_road_route_pub = rospy.Publisher(
+        "/callis/sam_road/uav_global_route", Path, queue_size=1, latch=True
+    )
+    sam_road_planner = None
+    sam_road_graph_arg = str(getattr(args, "sam_road_graph", "") or "").strip()
+    if sam_road_graph_arg and os.path.isfile(sam_road_graph_arg):
+        try:
+            _sat_src = os.path.join(
+                os.path.dirname(_PACKAGE_DIR), "callis_satellite_roads", "src"
+            )
+            if os.path.isdir(_sat_src) and _sat_src not in sys.path:
+                sys.path.insert(0, _sat_src)
+            from callis_satellite_roads.route_planner import SamRoadRoutePlanner
+
+            sam_road_planner = SamRoadRoutePlanner.from_json(
+                sam_road_graph_arg,
+                map_origin_xy=(
+                    float(getattr(args, "map_origin_x", 3.0)),
+                    float(getattr(args, "map_origin_y", 0.0)),
+                ),
+            )
+            rospy.loginfo(
+                "已加载 SAM-Road 卫星路网全局规划器: %s (origin=(%.2f, %.2f))",
+                sam_road_graph_arg,
+                float(getattr(args, "map_origin_x", 3.0)),
+                float(getattr(args, "map_origin_y", 0.0)),
+            )
+        except Exception as exc:  # noqa: BLE001
+            rospy.logwarn("加载 SAM-Road 路网失败（将退回无先验走廊探路）: %s", exc)
     # Scene A (static NPZ map): also publish a latched colored 3D semantic map
-    # on /callis/live/semantic_map so RViz renders the full 3D colored city even
-    # without live_semantic_fusion.py running.
+    # on /callis/live/semantic_map (and /callis/live/semantic_map_viz) so RViz
+    # renders the full 3D colored city even without live_semantic_fusion.py.
     static_map_pub = None
+    static_map_viz_pub = None
     if static_map_xyz is not None and static_map_labels is not None and static_map_xyz.shape[0] > 0:
         from sensor_msgs.msg import PointField  # type: ignore[import-not-found]
         static_map_pub = rospy.Publisher(
             args.map_topic, PointCloud2, queue_size=1, latch=True
+        )
+        static_map_viz_pub = rospy.Publisher(
+            "/callis/live/semantic_map_viz", PointCloud2, queue_size=1, latch=True
         )
         try:
             pts = np.asarray(static_map_xyz, dtype=np.float32)
@@ -1381,6 +1512,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             cloud.is_dense = True
             cloud.data = buf.tobytes()
             static_map_pub.publish(cloud)
+            if static_map_viz_pub is not None:
+                static_map_viz_pub.publish(cloud)
         except Exception as exc:  # noqa: BLE001
             rospy.logwarn("发布静态语义点云至 RViz 失败: %s", exc)
 
@@ -1406,6 +1539,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "mb_status_goal_id": "",
         "mb_plan_xy": np.zeros((0, 2), dtype=np.float64),
         "mb_cmd_vel": (0.0, 0.0),
+        "loc_stats": None,
     }
 
     def _on_pose(message: Any, source: str) -> None:
@@ -1506,6 +1640,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         with lock:
             latest["mb_cmd_vel"] = (v, w)
 
+    def _on_loc_stats(message: Any) -> None:
+        parsed = _parse_uav_status(_msg_attr(message, "data", ""))
+        if parsed:
+            with lock:
+                latest["loc_stats"] = parsed
+
     rospy.Subscriber(
         args.pose_topic,
         PoseStamped,
@@ -1523,7 +1663,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         PointCloud2,
         _on_map,
         queue_size=1,
-        buff_size=2 ** 24,
+        buff_size=2 ** 27,
     )
     rospy.Subscriber(
         args.goal_topic,
@@ -1549,6 +1689,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         _on_uav_status,
         queue_size=10,
     )
+    if getattr(args, "localization_stats_topic", ""):
+        rospy.Subscriber(
+            args.localization_stats_topic,
+            String,
+            _on_loc_stats,
+            queue_size=5,
+        )
     if use_move_base:
         rospy.Subscriber(
             "/callis/live/uav_pose",
@@ -1660,7 +1807,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     rospy.on_shutdown(_shutdown_hook)
 
-    rate = rospy.Rate(float(args.rate_hz))
+    loop_period_s = 1.0 / max(1.0, float(args.rate_hz))
     started_wall = time.time()
     started_mono = time.monotonic()
     last_status_s = -math.inf
@@ -1782,17 +1929,67 @@ def main(argv: Sequence[str] | None = None) -> int:
     last_mb_status_pair: tuple[str, int] | None = None
     mb_goal_wait_ready_s = time.monotonic() + 2.5  # allow move_base costmaps to subscribe
     last_corridor_eval_s = -math.inf
+    last_map_unpack_s = -math.inf
+    astar_guide_xy = np.zeros((0, 2), dtype=np.float64)
+    astar_guide_goal: tuple[float, float] | None = None
+    sam_road_guide_xy = np.zeros((0, 2), dtype=np.float64)
+    sam_road_guide_goal: tuple[float, float] | None = None
+    sam_road_dispatched_goal: tuple[float, float] | None = None
+    sam_road_dispatched_at_s: float = -math.inf
+    uav_cruise_alt = float(getattr(args, "uav_cruise_altitude", 7.0))
+
+    def _publish_sam_road_path(waypoints_xyzyaw: Sequence[Sequence[float]]) -> None:
+        if not waypoints_xyzyaw:
+            return
+        stamp = rospy.Time.now()
+        pmsg = Path()
+        pmsg.header.stamp = stamp
+        pmsg.header.frame_id = "callis_map"
+        for wp in waypoints_xyzyaw:
+            ps = PoseStamped()
+            ps.header.stamp = stamp
+            ps.header.frame_id = "callis_map"
+            ps.pose.position.x = float(wp[0])
+            ps.pose.position.y = float(wp[1])
+            ps.pose.position.z = float(wp[2]) if len(wp) >= 3 else uav_cruise_alt
+            yaw = float(wp[3]) if len(wp) >= 4 else 0.0
+            ps.pose.orientation.z = math.sin(0.5 * yaw)
+            ps.pose.orientation.w = math.cos(0.5 * yaw)
+            pmsg.poses.append(ps)
+        sam_road_route_pub.publish(pmsg)
 
     def _publish_scout_request(
         request: dict[str, Any],
         uav_xy_opt: tuple[float, float] | None,
         ugv_pose_opt: tuple[float, float, float] | None,
         now_val: float,
+        uav_status_opt: dict[str, Any] | None = None,
     ) -> None:
+        nonlocal sam_road_guide_xy, sam_road_guide_goal, sam_road_dispatched_goal, sam_road_dispatched_at_s
         payload = dict(request)
         payload.setdefault("stamp", now_val)
         payload.setdefault("source", "callis_ugv_nav")
         target = payload.get("target_xy")
+        req_mode = str(payload.get("mode", "corridor"))
+        # Never preempt an in-flight SAM-Road global flight with a backward
+        # corridor/flank_sweep reissue while the UAV is actively progressing
+        # along the satellite road centerline (prevents violent mid-air 180-deg
+        # reversals in narrow streets).
+        if (
+            req_mode in ("corridor", "flank_sweep")
+            and sam_road_dispatched_goal is not None
+            and isinstance(uav_status_opt, dict)
+            and str(uav_status_opt.get("mode", "")) == "sam_road_global"
+            and str(uav_status_opt.get("state", "")) in ("SCOUTING", "WAIT_BRIDGE", "RECOVERING")
+            and (now_val - sam_road_dispatched_at_s) < 45.0
+        ):
+            rospy.loginfo_throttle(
+                4.0,
+                "UAV 正在沿 SAM-Road 全局航线前出 (%s)，暂不以 %s 抢占",
+                uav_status_opt.get("state"),
+                req_mode,
+            )
+            return
         if target is not None and "waypoints" not in payload:
             ugv_xy = (
                 (float(ugv_pose_opt[0]), float(ugv_pose_opt[1]))
@@ -1806,18 +2003,52 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if isinstance(goal_raw, (list, tuple)) and len(goal_raw) >= 2
                 else None
             )
-            wps = scout_planner_mod.plan_uav_scout_waypoints(
-                uav_xy=uav_xy,
-                ugv_xy=ugv_xy,
-                target_xy=(float(target[0]), float(target[1])),
-                goal_xy=goal_xy_t,
-                mode=str(payload.get("mode", "corridor")),
-                cfg=scout_cfg,
-            )
-            payload["waypoints"] = [
-                [round(float(w[0]), 3), round(float(w[1]), 3), round(float(w[2]), 3), round(float(w[3]), 4)]
-                for w in wps
-            ]
+            used_sam_road = False
+            if (
+                req_mode == "corridor"
+                and sam_road_planner is not None
+                and goal_xy_t is not None
+                and sam_road_dispatched_goal != goal_xy_t
+            ):
+                sr_res = sam_road_planner.plan_map(
+                    uav_xy, goal_xy_t, altitude_m=uav_cruise_alt
+                )
+                if sr_res.ok and sr_res.used_graph and sr_res.waypoints_map:
+                    payload["mode"] = "sam_road_global"
+                    payload["target_xy"] = [float(goal_xy_t[0]), float(goal_xy_t[1])]
+                    payload["waypoints"] = [
+                        [
+                            round(float(w[0]), 3),
+                            round(float(w[1]), 3),
+                            round(float(w[2]), 3),
+                            round(float(w[3]), 4),
+                        ]
+                        for w in sr_res.waypoints_map
+                    ]
+                    payload["reason"] = (
+                        f"sam_road_global_route ({sr_res.total_length_m:.1f}m, "
+                        f"{len(sr_res.waypoints_map)} wps)"
+                    )
+                    sam_road_dispatched_goal = goal_xy_t
+                    sam_road_dispatched_at_s = float(now_val)
+                    if len(sr_res.polyline_map) >= 2:
+                        sam_road_guide_xy = np.asarray(sr_res.polyline_map, dtype=np.float64)
+                        sam_road_guide_goal = goal_xy_t
+                    _publish_sam_road_path(sr_res.waypoints_map)
+                    used_sam_road = True
+            if not used_sam_road:
+                wps = scout_planner_mod.plan_uav_scout_waypoints(
+                    uav_xy=uav_xy,
+                    ugv_xy=ugv_xy,
+                    target_xy=(float(target[0]), float(target[1])),
+                    goal_xy=goal_xy_t,
+                    mode=req_mode,
+                    cfg=scout_cfg,
+                )
+                payload["waypoints"] = [
+                    [round(float(w[0]), 3), round(float(w[1]), 3), round(float(w[2]), 3), round(float(w[3]), 4)]
+                    for w in wps
+                ]
         uav_mission_pub.publish(
             String(data=json.dumps(_json_safe(payload), ensure_ascii=False))
         )
@@ -1842,6 +2073,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         while not stop_event.is_set() and not rospy.is_shutdown():
             now_s = time.monotonic()
+            now_bridge_s = _bridge_now_s()
             elapsed_s = float(now_s - started_mono)
             pose, source = _current_pose()
             pose_source = source
@@ -1867,11 +2099,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             if goal is not None:
                 try:
                     if use_move_base and mb_bridge is not None:
-                        mb_bridge.set_goal(goal, "ROS 目标话题", now_s)
+                        mb_bridge.set_goal(goal, "ROS 目标话题", now_bridge_s)
                         with lock:
                             latest["mb_plan_xy"] = np.zeros((0, 2), dtype=np.float64)
                         mb_plan_xy = np.zeros((0, 2), dtype=np.float64)
                         last_corridor_eval_s = -math.inf
+                        sam_road_dispatched_goal = None
+                        sam_road_dispatched_at_s = -math.inf
+                        sam_road_guide_goal = None
+                        sam_road_guide_xy = np.zeros((0, 2), dtype=np.float64)
                     else:
                         coordinator.set_goal(goal, "ROS 目标话题", now_s)
                     rospy.loginfo("收到 UGV 目标 (%.2f, %.2f)", goal[0], goal[1])
@@ -1883,7 +2119,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if use_move_base and mb_bridge is not None:
                         parsed_xy = parse_goal_arg(mission)
                         if parsed_xy is not None:
-                            mb_bridge.set_goal(parsed_xy, mission, now_s)
+                            mb_bridge.set_goal(parsed_xy, mission, now_bridge_s)
                             with lock:
                                 latest["mb_plan_xy"] = np.zeros((0, 2), dtype=np.float64)
                             mb_plan_xy = np.zeros((0, 2), dtype=np.float64)
@@ -1894,7 +2130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                                 mission, mb_grid, pose
                             )
                             if resolved.get("ok") and resolved.get("goal_xy"):
-                                mb_bridge.set_goal(tuple(resolved["goal_xy"]), mission, now_s)
+                                mb_bridge.set_goal(tuple(resolved["goal_xy"]), mission, now_bridge_s)
                                 with lock:
                                     latest["mb_plan_xy"] = np.zeros((0, 2), dtype=np.float64)
                                 mb_plan_xy = np.zeros((0, 2), dtype=np.float64)
@@ -1914,7 +2150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             for command in commands:
                 try:
                     if use_move_base and mb_bridge is not None:
-                        act = mb_bridge.handle_command(command, pose, now_s)
+                        act = mb_bridge.handle_command(command, pose, now_bridge_s)
                         if act.cancel_goal and mb_cancel_pub is not None:
                             mb_cancel_pub.publish(GoalID())
                         if act.send_goal_xyyaw is not None:
@@ -1942,10 +2178,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 except Exception as exc:  # noqa: BLE001
                     rospy.logerr_throttle(5.0, "更新 UAV 状态失败: %s", exc)
 
-            # 2) 在线语义地图：只解码最新一帧，且保留静态地图作为兜底。
+            # 2) 在线语义地图：2 s 节流解码最新一帧，避免 20-40 MB 稠密点云阻塞主循环。
             map_updated_now = False
-            if map_message is not None and map_seq != last_map_seq:
+            if (
+                map_message is not None
+                and map_seq != last_map_seq
+                and (now_s - last_map_unpack_s >= 2.0 or last_map_seq == 0)
+            ):
                 last_map_seq = map_seq
+                last_map_unpack_s = now_s
                 try:
                     xyz, labels = unpack_semantic_pointcloud2(map_message)
                     if xyz.shape[0] > 0:
@@ -1959,8 +2200,25 @@ def main(argv: Sequence[str] | None = None) -> int:
                                 if np.any(keep_non_self):
                                     xyz = xyz[keep_non_self]
                                     labels = labels[keep_non_self]
+                            mb_bounds = None
+                            if (
+                                mb_bridge.config.enable_uav_scout
+                                and mb_bridge.goal_xy is not None
+                            ):
+                                pad = float(mb_trav_cfg.padding_m) + 2.0
+                                xs = [float(np.min(xyz[:, 0])), float(np.max(xyz[:, 0])), float(mb_bridge.goal_xy[0])]
+                                ys = [float(np.min(xyz[:, 1])), float(np.max(xyz[:, 1])), float(mb_bridge.goal_xy[1])]
+                                if pose is not None:
+                                    xs.append(float(pose[0]))
+                                    ys.append(float(pose[1]))
+                                mb_bounds = (
+                                    min(xs) - pad,
+                                    min(ys) - pad,
+                                    max(xs) + pad,
+                                    max(ys) + pad,
+                                )
                             mb_grid = trav_module.build_traversability_grid(
-                                xyz, labels, mb_trav_cfg
+                                xyz, labels, mb_trav_cfg, bounds=mb_bounds
                             )
                             if pose is not None:
                                 pgx, pgy = mb_grid.world_to_grid(float(pose[0]), float(pose[1]))
@@ -1973,6 +2231,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                                     mb_grid.cost[y0:y1, x0:x1] = np.minimum(
                                         mb_grid.cost[y0:y1, x0:x1], 1
                                     )
+                                    # The ground directly beneath Husky's tires is known traversable.
+                                    mb_grid.unknown_mask[y0:y1, x0:x1] = False
+                                    zero_patch = mb_grid.semantic_id[y0:y1, x0:x1] == 0
+                                    mb_grid.semantic_id[y0:y1, x0:x1][zero_patch] = 1
                             mb_map_revision += 1
                             road_cells = int(np.count_nonzero(mb_grid.semantic_id == 1))
                             known_cells = int(np.count_nonzero(~mb_grid.unknown_mask))
@@ -2011,10 +2273,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         )
                     )
                     last_status_s = now_s
-                try:
-                    rate.sleep()
-                except rospy.ROSInterruptException:
-                    break
+                stop_event.wait(loop_period_s)
                 continue
 
             # 3) 后端分支：move_base + TEB 或 legacy 协调器。
@@ -2023,19 +2282,65 @@ def main(argv: Sequence[str] | None = None) -> int:
             replanned = False
             if use_move_base and mb_bridge is not None:
                 if isinstance(uav_status, Mapping):
-                    mb_bridge.update_uav_scout_status(dict(uav_status), now_s)
+                    mb_bridge.update_uav_scout_status(dict(uav_status), now_bridge_s)
                 if mb_bridge.goal_xy is not None and (
                     map_updated_now or (now_s - last_corridor_eval_s >= 1.0)
                 ):
                     try:
                         plan_for_corridor = None
-                        if mb_plan_xy.shape[0] >= 2:
+                        if mb_plan_xy.shape[0] >= 2 and mb_bridge.state == "NAVIGATING":
                             end_dist = math.hypot(
                                 float(mb_plan_xy[-1, 0]) - float(mb_bridge.goal_xy[0]),
                                 float(mb_plan_xy[-1, 1]) - float(mb_bridge.goal_xy[1]),
                             )
                             if end_dist <= 3.0:
                                 plan_for_corridor = mb_plan_xy
+                        # When UGV is parked in WAITING_UAV_SCOUT (Paradigm A),
+                        # prefer the SAM-Road satellite street corridor (if active
+                        # for this goal) so corridor verification tracks the exact
+                        # street path the UAV is mapping; otherwise fall back to
+                        # obstacle-aware A* on mb_grid.
+                        if (
+                            plan_for_corridor is None
+                            and sam_road_guide_goal == mb_bridge.goal_xy
+                            and sam_road_guide_xy.shape[0] >= 2
+                        ):
+                            plan_for_corridor = sam_road_guide_xy
+                        if (
+                            plan_for_corridor is None
+                            and mb_grid is not None
+                            and mb_bridge.config.enable_uav_scout
+                        ):
+                            if (
+                                map_updated_now
+                                or astar_guide_goal != mb_bridge.goal_xy
+                                or astar_guide_xy.shape[0] < 2
+                            ):
+                                plan_res = planner_mod.plan_semantic_path(
+                                    mb_grid,
+                                    (float(pose[0]), float(pose[1])),
+                                    mb_bridge.goal_xy,
+                                    scout_astar_cfg,
+                                )
+                                astar_guide_goal = mb_bridge.goal_xy
+                                plan_pts = (
+                                    plan_res.smooth_path_xy
+                                    if getattr(plan_res, "smooth_path_xy", None) is not None
+                                    and np.asarray(plan_res.smooth_path_xy).shape[0] >= 2
+                                    else getattr(plan_res, "raw_path_xy", None)
+                                )
+                                if (
+                                    getattr(plan_res, "success", False)
+                                    and plan_pts is not None
+                                    and np.asarray(plan_pts).shape[0] >= 2
+                                ):
+                                    astar_guide_xy = np.asarray(
+                                        plan_pts, dtype=np.float64
+                                    )
+                                else:
+                                    astar_guide_xy = np.zeros((0, 2), dtype=np.float64)
+                            if astar_guide_xy.shape[0] >= 2:
+                                plan_for_corridor = astar_guide_xy
                         assessment = scout_planner_mod.analyze_corridor(
                             mb_grid,
                             (float(pose[0]), float(pose[1])),
@@ -2043,7 +2348,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                             global_path_xy=plan_for_corridor,
                             cfg=scout_cfg,
                         )
-                        mb_bridge.update_corridor_assessment(assessment, now_s)
+                        mb_bridge.update_corridor_assessment(assessment, now_bridge_s)
                         last_corridor_eval_s = now_s
                     except Exception as exc:  # noqa: BLE001
                         rospy.logwarn_throttle(5.0, "走廊盲区分析失败: %s", exc)
@@ -2053,20 +2358,30 @@ def main(argv: Sequence[str] | None = None) -> int:
                         last_mb_status_pair = pair
                         # Ignore stale status from before our first dispatch.
                         if mb_bridge.dispatch_count > 0:
-                            mb_bridge.on_move_base_status(int(mb_status_code), now_s)
+                            mb_bridge.on_move_base_status(int(mb_status_code), now_bridge_s)
                 if now_s >= mb_goal_wait_ready_s:
-                    act = mb_bridge.step(pose, now_s)
+                    act = mb_bridge.step(pose, now_bridge_s)
                     if act.cancel_goal and mb_cancel_pub is not None:
                         mb_cancel_pub.publish(GoalID())
                     if act.send_goal_xyyaw is not None:
                         _dispatch_move_base_goal(act.send_goal_xyyaw)
                     if act.scout_request is not None:
                         uav_xy_now = uav_pose_xy or _uav_pose_from_status(uav_status)
-                        _publish_scout_request(act.scout_request, uav_xy_now, pose, now_s)
+                        _publish_scout_request(
+                            act.scout_request,
+                            uav_xy_now,
+                            pose,
+                            now_bridge_s,
+                            uav_status_opt=uav_status,
+                        )
                 status = mb_bridge.get_status(pose)
                 replanned = map_updated_now
                 grid = mb_grid
-                path_xy = mb_plan_xy
+                path_xy = (
+                    mb_plan_xy
+                    if mb_plan_xy.shape[0] >= 2 and mb_bridge.state == "NAVIGATING"
+                    else astar_guide_xy
+                )
                 obs_v, obs_w = float(mb_obs_vw[0]), float(mb_obs_vw[1])
             else:
                 scan_summary = None
@@ -2221,6 +2536,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                             "backend": args.backend,
                             "last_state": state,
                             "last_mode": mode,
+                            "localization": _summarize_localization_stats(
+                                latest.get("loc_stats")
+                            ),
                             "static_map_points": (
                                 int(static_map_xyz.shape[0])
                                 if static_map_xyz is not None
@@ -2282,10 +2600,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                     float(request.get("budget_s", 0.0)),
                 )
 
-            try:
-                rate.sleep()
-            except rospy.ROSInterruptException:
-                break
+            # Wall-clock sleep avoids hanging forever in rospy.Rate.sleep()
+            # when Gazebo /clock stops before SIGTERM reaches this host node.
+            elapsed_tick = time.monotonic() - now_s
+            remaining = loop_period_s - elapsed_tick
+            if remaining > 0.0:
+                stop_event.wait(remaining)
     except Exception as exc:  # noqa: BLE001 - 顶层兜底，保证 finally 停车
         rospy.logfatal("UGV 导航主循环异常退出: %s", exc)
     finally:
@@ -2312,6 +2632,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "backend": args.backend,
                         "last_state": last_state,
                         "last_mode": last_mode,
+                        "localization": _summarize_localization_stats(
+                            latest.get("loc_stats")
+                        ),
                         "static_map_points": (
                             int(static_map_xyz.shape[0])
                             if static_map_xyz is not None

@@ -3,7 +3,6 @@ local_costmap:
   robot_base_frame: base_link
   update_frequency: 8.0
   publish_frequency: 4.0
-  static_map: false
   rolling_window: true
   width: 10.0
   height: 10.0
@@ -25,7 +24,9 @@ local_costmap:
     max_soft_cost: 185
     unknown_cost_value: 80
     traversable_scale: 1.8
-    use_maximum: true
+    # Overwrite as plugin #1 so obstacle_layer (MAX) and inflation_layer always
+    # operate on the fresh semantic layer without fossilizing previous-tick halos.
+    use_maximum: false
 
   inflation_layer:
     enabled: true

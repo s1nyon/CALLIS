@@ -630,5 +630,173 @@ class LeapfrogScoutBridgeTests(unittest.TestCase):
         self.assertEqual(act.scout_request["mode"], "flank_sweep")
 
 
+class SequentialScoutThenExecuteTests(unittest.TestCase):
+    class _FakeAssessment:
+        def __init__(
+            self,
+            *,
+            corridor_verified=False,
+            scout_target_xy=None,
+            full_unknown_ratio=1.0,
+            full_road_ratio=0.0,
+            reason="scouting",
+        ):
+            self.corridor_verified = corridor_verified
+            self.scout_target_xy = scout_target_xy
+            self.full_unknown_ratio = full_unknown_ratio
+            self.full_road_ratio = full_road_ratio
+            self.horizon_unknown_ratio = full_unknown_ratio
+            self.horizon_road_ratio = full_road_ratio
+            self.needs_scout = not corridor_verified
+            self.should_hold_ugv = not corridor_verified
+            self.reason = reason
+
+    def test_ugv_stays_parked_until_two_verified_confirmations_then_launches_with_overwatch(self) -> None:
+        cfg = MoveBaseBridgeConfig(
+            enable_uav_scout=True,
+            scout_policy="sequential",
+            verified_confirm_count=2,
+            sequential_scout_timeout_s=180.0,
+        )
+        bridge = MoveBaseMissionBridge(config=cfg, static_map_loaded=False)
+        bridge.update_map_summary(road_cell_count=5000, total_known_cells=9000, map_revision=5)
+        bridge.set_goal((42.0, 44.0), now_s=0.0)
+        self.assertEqual(bridge.state, "WAITING_UAV_SCOUT")
+
+        # Initial tick: UGV remains parked, cancels any old goal, dispatches UAV scout
+        a0 = bridge.step((3.0, 0.0, 0.0), now_s=1.0)
+        self.assertEqual(a0.state, "WAITING_UAV_SCOUT")
+        self.assertTrue(a0.cancel_goal)
+        self.assertIsNone(a0.send_goal_xyyaw)
+        self.assertIsNotNone(a0.scout_request)
+        self.assertEqual(a0.scout_request["mode"], "corridor")
+
+        # Corridor still unverified -> UGV stays parked even if road_cells are huge
+        bridge.update_corridor_assessment(
+            self._FakeAssessment(corridor_verified=False, scout_target_xy=(22.0, 0.0)),
+            now_s=10.0,
+        )
+        a1 = bridge.step((3.0, 0.0, 0.0), now_s=10.0)
+        self.assertEqual(a1.state, "WAITING_UAV_SCOUT")
+        self.assertIsNone(a1.send_goal_xyyaw)
+
+        # First verified map snapshot (rev=6): streak=1 < 2 -> still parked!
+        bridge.update_map_summary(road_cell_count=20000, total_known_cells=40000, map_revision=6)
+        bridge.update_corridor_assessment(
+            self._FakeAssessment(corridor_verified=True, full_unknown_ratio=0.01, full_road_ratio=0.95),
+            now_s=45.0,
+        )
+        a2 = bridge.step((3.0, 0.0, 0.0), now_s=45.0)
+        self.assertEqual(a2.state, "WAITING_UAV_SCOUT")
+        self.assertEqual(bridge.verified_streak, 1)
+        self.assertIsNone(a2.send_goal_xyyaw)
+
+        # Second verified map snapshot (rev=7): streak=2 -> release UGV + UAV overwatch at goal!
+        bridge.update_map_summary(road_cell_count=20500, total_known_cells=41000, map_revision=7)
+        a3 = bridge.step((3.0, 0.0, 0.0), now_s=47.0)
+        self.assertEqual(a3.state, "NAVIGATING")
+        self.assertIsNotNone(a3.send_goal_xyyaw)
+        self.assertAlmostEqual(a3.send_goal_xyyaw[0], 42.0)
+        self.assertAlmostEqual(a3.send_goal_xyyaw[1], 44.0)
+        self.assertIsNotNone(a3.scout_request)
+        self.assertEqual(a3.scout_request["mode"], "overwatch")
+        self.assertEqual(a3.scout_request["target_xy"], [42.0, 44.0])
+
+    def test_dynamic_new_goal_re_enters_sequential_scout_and_cancels_ugv(self) -> None:
+        cfg = MoveBaseBridgeConfig(enable_uav_scout=True, scout_policy="sequential", verified_confirm_count=1)
+        bridge = MoveBaseMissionBridge(config=cfg, static_map_loaded=False)
+        bridge.set_goal((42.0, 44.0), now_s=0.0)
+        bridge.update_map_summary(20000, 40000, 1)
+        bridge.update_corridor_assessment(self._FakeAssessment(corridor_verified=True), now_s=10.0)
+        a_go = bridge.step((3.0, 0.0, 0.0), now_s=10.0)
+        self.assertEqual(a_go.state, "NAVIGATING")
+
+        # Operator clicks new Goal 2 (-18, 44): UGV immediately parks & sends UAV westward!
+        bridge.set_goal((-18.0, 44.0), now_s=50.0)
+        self.assertEqual(bridge.state, "WAITING_UAV_SCOUT")
+        a_p2 = bridge.step((42.0, 44.0, 0.0), now_s=50.5)
+        self.assertEqual(a_p2.state, "WAITING_UAV_SCOUT")
+        self.assertTrue(a_p2.cancel_goal)
+        self.assertIsNone(a_p2.send_goal_xyyaw)
+        self.assertIsNotNone(a_p2.scout_request)
+
+    def test_aborted_during_execution_re_enters_scout_with_flank_sweep(self) -> None:
+        cfg = MoveBaseBridgeConfig(enable_uav_scout=True, scout_policy="sequential", verified_confirm_count=1)
+        bridge = MoveBaseMissionBridge(config=cfg, static_map_loaded=False)
+        bridge.set_goal((42.0, 44.0), now_s=0.0)
+        bridge.update_map_summary(20000, 40000, 1)
+        bridge.update_corridor_assessment(self._FakeAssessment(corridor_verified=True), now_s=10.0)
+        bridge.step((3.0, 0.0, 0.0), now_s=10.0)
+        self.assertEqual(bridge.state, "NAVIGATING")
+
+        bridge.on_move_base_status(4, now_s=25.0)  # ABORTED
+        act = bridge.step((20.0, 0.0, 0.0), now_s=25.5)
+        self.assertEqual(act.state, "WAITING_UAV_SCOUT")
+        self.assertTrue(act.cancel_goal)
+        self.assertIsNotNone(act.scout_request)
+        self.assertEqual(act.scout_request["mode"], "flank_sweep")
+
+    def test_stagnation_flank_sweep_waits_for_completion_without_preemption(self) -> None:
+        cfg = MoveBaseBridgeConfig(
+            enable_uav_scout=True,
+            scout_policy="sequential",
+            verified_confirm_count=2,
+            stagnation_timeout_s=28.0,
+        )
+        bridge = MoveBaseMissionBridge(config=cfg, static_map_loaded=False)
+        bridge.set_goal((42.0, 44.0), now_s=0.0)
+        bridge.update_map_summary(20000, 40000, 1)
+        bridge.update_corridor_assessment(self._FakeAssessment(corridor_verified=True), now_s=5.0)
+        bridge.step((3.0, 0.0, 0.0), now_s=5.0)
+        bridge.update_map_summary(20100, 40100, 2)
+        a_go = bridge.step((3.0, 0.0, 0.0), now_s=7.0)
+        self.assertEqual(a_go.state, "NAVIGATING")
+        overwatch_id = a_go.scout_request["mission_id"]
+
+        # UAV finishes overwatch and sits in HOVER_STANDBY while UGV stalls at (44, 8.5)
+        bridge.update_uav_scout_status(
+            {"state": "HOVER_STANDBY", "last_completed_mission_id": overwatch_id},
+            now_s=20.0,
+        )
+        bridge.step((44.0, 8.5, 1.5), now_s=20.0)
+        a_stall = bridge.step((44.0, 8.5, 1.5), now_s=49.0)
+        self.assertEqual(a_stall.state, "WAITING_UAV_SCOUT")
+        self.assertIsNotNone(a_stall.scout_request)
+        self.assertEqual(a_stall.scout_request["mode"], "flank_sweep")
+        sweep_id = a_stall.scout_request["mission_id"]
+        # Target should be ~6 m ahead of stalled UGV toward (42, 44), not 14 m away
+        tx, ty = a_stall.scout_request["target_xy"]
+        self.assertAlmostEqual(math.hypot(tx - 44.0, ty - 8.5), 6.0, places=1)
+
+        # 30 ms later (UAV telemetry still shows HOVER_STANDBY): must NOT overwrite sweep_id!
+        bridge.update_corridor_assessment(
+            self._FakeAssessment(corridor_verified=False, scout_target_xy=(50.0, 7.5)),
+            now_s=49.03,
+        )
+        a_next = bridge.step((44.0, 8.5, 1.5), now_s=49.03)
+        self.assertEqual(a_next.state, "WAITING_UAV_SCOUT")
+        self.assertIsNone(a_next.scout_request)
+
+        # 2 s later stale corridor_verified=True arrives BEFORE UAV completes sweep_id:
+        # must NOT cancel flank_sweep and rush back to overwatch!
+        bridge.update_map_summary(20200, 40200, 3)
+        bridge.update_corridor_assessment(self._FakeAssessment(corridor_verified=True), now_s=51.0)
+        bridge.step((44.0, 8.5, 1.5), now_s=51.0)
+        bridge.update_map_summary(20300, 40300, 4)
+        a_still_wait = bridge.step((44.0, 8.5, 1.5), now_s=53.0)
+        self.assertEqual(a_still_wait.state, "WAITING_UAV_SCOUT")
+        self.assertIsNone(a_still_wait.send_goal_xyyaw)
+
+        # Once UAV completes sweep_id, bridge immediately releases UGV + overwatch!
+        bridge.update_uav_scout_status(
+            {"state": "HOVER_STANDBY", "last_completed_mission_id": sweep_id},
+            now_s=62.0,
+        )
+        a_resume = bridge.step((44.0, 8.5, 1.5), now_s=62.0)
+        self.assertEqual(a_resume.state, "NAVIGATING")
+        self.assertIsNotNone(a_resume.send_goal_xyyaw)
+        self.assertEqual(a_resume.scout_request["mode"], "overwatch")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

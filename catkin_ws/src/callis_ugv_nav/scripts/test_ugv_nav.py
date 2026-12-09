@@ -1377,5 +1377,33 @@ class TestRealSmallCityMapPlanning(unittest.TestCase):
         )
 
 
+class TestLocalizationStatsSummary(unittest.TestCase):
+    def test_summarize_localization_stats_handles_missing_and_reg(self) -> None:
+        import ugv_nav_node  # noqa: PLC0415
+
+        empty = ugv_nav_node._summarize_localization_stats(None)
+        self.assertEqual(empty["localization_mode"], "unknown")
+
+        stats = ugv_nav_node._summarize_localization_stats(
+            {
+                "localization_mode": "reg",
+                "locked": True,
+                "xy_rmse_m": 0.31,
+                "locked_xy_rmse_m": 0.28,
+                "max_err_xy_m": 0.81,
+                "locked_max_err_xy_m": 0.72,
+                "reg_attempts": 100,
+                "reg_accepted": 75,
+                "reg_rejected": 25,
+                "consecutive_rejects": 0,
+                "relock_count": 1,
+            }
+        )
+        self.assertEqual(stats["localization_mode"], "reg")
+        self.assertTrue(stats["locked"])
+        self.assertAlmostEqual(stats["reg_reject_ratio"], 0.25, places=6)
+        self.assertEqual(stats["relock_count"], 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

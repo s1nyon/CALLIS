@@ -1,0 +1,16 @@
+# Callis low-alt Husky velocity/acceleration override loaded via HUSKY_CONFIG_EXTRAS
+# Overrides /opt/ros/noetic/share/husky_control/config/control.yaml (default 1.0 m/s cap)
+# before base_controller_spawner initializes husky_velocity_controller.
+husky_velocity_controller:
+  linear:
+    x:
+      has_velocity_limits    : true
+      max_velocity           : 2.2   # m/s
+      has_acceleration_limits: true
+      max_acceleration       : 3.5   # m/s^2
+  angular:
+    z:
+      has_velocity_limits    : true
+      max_velocity           : 2.2   # rad/s
+      has_acceleration_limits: true
+      max_acceleration       : 6.0   # rad/s^2

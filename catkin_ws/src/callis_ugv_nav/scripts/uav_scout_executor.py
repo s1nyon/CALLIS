@@ -27,7 +27,9 @@ BRIDGE_READY_STATES = frozenset({'HOVER_READY', 'TRACKING_SUPER', 'READY'})
 PLAIN_READY_STRINGS = frozenset(
     {'TRUE', '1', 'YES', 'ON', 'READY_FOR_GOALS', 'READYFORGOALS'}
 )
-VALID_MODES = frozenset({'corridor', 'flank_sweep', 'standby'})
+VALID_MODES = frozenset({
+    'corridor', 'flank_sweep', 'standby', 'overwatch', 'sam_road_global',
+})
 
 
 @dataclass
@@ -35,10 +37,15 @@ class ScoutExecutorConfig:
     """Tunable parameters for the scout executor."""
 
     default_altitude_m: float = 7.0
+    # Final waypoint tolerances: the UAV must actually settle here.
     reach_radius_xy_m: float = 2.6
     reach_radius_z_m: float = 2.0
+    # Smooth fly-through lookahead radius for intermediate waypoints so SUPER
+    # blends velocity cleanly without cutting 90-deg street corners.
+    intermediate_reach_radius_xy_m: float = 3.4
     waypoint_timeout_s: float = 40.0
-    resend_interval_s: float = 2.5
+    # Faster goal refresh for high-speed flight.
+    resend_interval_s: float = 1.5
     map_frame: str = 'callis_map'
 
 
@@ -351,8 +358,19 @@ class UavScoutExecutorCore:
         dx = self.uav_xyz[0] - waypoint[0]
         dy = self.uav_xyz[1] - waypoint[1]
         dz = self.uav_xyz[2] - waypoint[2]
+        if self.waypoint_idx < len(self.waypoints) - 1:
+            # Intermediate waypoint: use the wider fly-through radius so the
+            # UAV keeps its speed and lets SUPER blend through the corner.
+            reach_xy = max(
+                self.config.reach_radius_xy_m,
+                self.config.intermediate_reach_radius_xy_m,
+            )
+        else:
+            # Final waypoint: keep the tight radius so the mission really ends
+            # on target instead of "finishing" while still metres away.
+            reach_xy = self.config.reach_radius_xy_m
         return (
-            math.hypot(dx, dy) <= self.config.reach_radius_xy_m
+            math.hypot(dx, dy) <= reach_xy
             and abs(dz) <= self.config.reach_radius_z_m
         )
 
@@ -707,7 +725,24 @@ def main(argv=None) -> None:
     rate_hz = float(args.rate_hz)
     if not math.isfinite(rate_hz) or rate_hz <= 0.0:
         rate_hz = 10.0
-    rate = rospy.Rate(rate_hz)
+    loop_period_s = 1.0 / rate_hz
+
+    import signal
+    import time as _time
+    stop_event = threading.Event()
+
+    def _on_stop(_signum, _frame):
+        stop_event.set()
+        try:
+            rospy.signal_shutdown('signal')
+        except Exception:
+            pass
+
+    for _sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            signal.signal(_sig, _on_stop)
+        except Exception:
+            pass
 
     last_status_s = float('-inf')
     last_marker_s = float('-inf')
@@ -719,7 +754,8 @@ def main(argv=None) -> None:
     )
 
     try:
-        while not rospy.is_shutdown():
+        while not stop_event.is_set() and not rospy.is_shutdown():
+            tick_start = _time.monotonic()
             now_s = rospy.get_time()
             with core_lock:
                 output = core.step(now_s)
@@ -740,7 +776,9 @@ def main(argv=None) -> None:
                 marker_pub.publish(marker_arr)
                 last_marker_s = now_s
 
-            rate.sleep()
+            rem = loop_period_s - (_time.monotonic() - tick_start)
+            if rem > 0.0:
+                stop_event.wait(rem)
     except rospy.ROSInterruptException:
         pass
 

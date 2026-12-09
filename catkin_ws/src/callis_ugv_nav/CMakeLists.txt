@@ -10,6 +10,8 @@ find_package(catkin REQUIRED COMPONENTS
   nav_msgs
   sensor_msgs
   geometry_msgs
+  std_msgs
+  gazebo_msgs
   tf2_ros
 )
 
@@ -18,7 +20,7 @@ find_package(Eigen3 REQUIRED)
 catkin_package(
   INCLUDE_DIRS include
   LIBRARIES callis_semantic_costmap_layer
-  CATKIN_DEPENDS roscpp costmap_2d pluginlib nav_msgs sensor_msgs geometry_msgs tf2_ros
+  CATKIN_DEPENDS roscpp costmap_2d pluginlib nav_msgs sensor_msgs geometry_msgs std_msgs gazebo_msgs tf2_ros
 )
 
 include_directories(
@@ -41,6 +43,13 @@ target_link_libraries(ugv_lidar_obstacle_filter
   ${catkin_LIBRARIES}
 )
 
+add_executable(ugv_map_localizer
+  src/ugv_map_localizer.cpp
+)
+target_link_libraries(ugv_map_localizer
+  ${catkin_LIBRARIES}
+)
+
 catkin_install_python(PROGRAMS
   scripts/traversability_grid.py
   scripts/semantic_planner.py
@@ -53,7 +62,7 @@ catkin_install_python(PROGRAMS
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
-install(TARGETS callis_semantic_costmap_layer ugv_lidar_obstacle_filter
+install(TARGETS callis_semantic_costmap_layer ugv_lidar_obstacle_filter ugv_map_localizer
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

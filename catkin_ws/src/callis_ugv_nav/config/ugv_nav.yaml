@@ -11,7 +11,7 @@ traversability:
   clearance_max_z_m: 1.80
   obstacle_min_voxels: 2
   max_slope_deg: 22.0
-  max_step_m: 0.30
+  max_step_m: 0.12
   robot_radius_m: 0.55
   inflation_radius_m: 1.10
   unknown_cost: 70
@@ -22,9 +22,9 @@ traversability:
     1: 1
     2: 100
     3: 100
-    4: 38
-    5: 14
-    6: 28
+    4: 48
+    5: 90
+    6: 36
     7: 100
     8: 85
 

@@ -110,6 +110,8 @@ class TraversabilityConfig:
     ground_max_z_m: float = 0.65
     clearance_min_z_m: float = 0.25
     clearance_max_z_m: float = 1.80
+    hard_class_min_rel_z_m: float = -0.35
+    clearance_include_unknown: bool = True
     obstacle_min_voxels: int = 2
     max_slope_deg: float = 22.0
     max_step_m: float = 0.30
@@ -776,8 +778,9 @@ def build_traversability_grid(
     else:
         hard_label = np.zeros(point_labels.shape, dtype=bool)
     # Require >= obstacle_min_voxels in the robot height envelope so single
-    # isolated segmentation noise voxels do not seal off a drivable road.
-    hard_band = hard_label & (rel_z >= -0.35) & (
+    # isolated segmentation noise voxels (or flat z=0 shadows when
+    # hard_class_min_rel_z_m > 0) do not seal off a drivable road.
+    hard_band = hard_label & (rel_z >= float(config.hard_class_min_rel_z_m)) & (
         rel_z <= config.clearance_max_z_m
     )
     hard_counts = (
@@ -808,7 +811,7 @@ def build_traversability_grid(
     unk_clearance_layer = in_clearance_band & (point_labels == 0)
     unk_clearance_counts = (
         np.bincount(cells[unk_clearance_layer], minlength=n_cells)
-        if np.any(unk_clearance_layer)
+        if (bool(config.clearance_include_unknown) and np.any(unk_clearance_layer))
         else np.zeros(n_cells, dtype=np.int64)
     )
     road_clearance_layer = in_clearance_band & np.isin(

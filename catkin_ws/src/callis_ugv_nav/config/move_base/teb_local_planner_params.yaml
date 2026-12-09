@@ -4,26 +4,26 @@ TebLocalPlannerROS:
 
   # Trajectory
   teb_autosize: true
-  dt_ref: 0.35
-  dt_hysteresis: 0.10
+  dt_ref: 0.25
+  dt_hysteresis: 0.08
   min_samples: 3
-  max_samples: 35
+  max_samples: 45
   global_plan_overwrite_orientation: true
   allow_init_with_backwards_motion: true
-  max_global_plan_lookahead_dist: 4.5
+  max_global_plan_lookahead_dist: 6.5
   global_plan_viapoint_sep: 1.0
   global_plan_prune_distance: 1.0
   exact_arc_length: false
-  feasibility_check_no_poses: 4
+  feasibility_check_no_poses: 5
   publish_feedback: false
 
   # Robot (Husky 1.00 m x 0.70 m two-circle footprint: exact envelope, 4x faster g2o)
-  max_vel_x: 1.00
-  max_vel_x_backwards: 0.40
+  max_vel_x: 2.00
+  max_vel_x_backwards: 0.70
   max_vel_y: 0.0
-  max_vel_theta: 1.0
-  acc_lim_x: 0.70
-  acc_lim_theta: 1.0
+  max_vel_theta: 1.5
+  acc_lim_x: 1.60
+  acc_lim_theta: 1.8
   min_turning_radius: 0.0
   wheelbase: 0.67
   cmd_angle_instead_rotvel: false
@@ -72,7 +72,7 @@ TebLocalPlannerROS:
   weight_kinematics_nh: 1000.0
   weight_kinematics_forward_drive: 15.0
   weight_kinematics_turning_radius: 1.0
-  weight_optimaltime: 2.0
+  weight_optimaltime: 3.5
   weight_shortest_path: 0.2
   weight_obstacle: 70.0
   weight_inflation: 0.30

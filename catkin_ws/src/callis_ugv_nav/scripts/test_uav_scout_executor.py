@@ -322,9 +322,154 @@ class ExecutorStepTest(unittest.TestCase):
         self.assertEqual(config.default_altitude_m, 7.0)
         self.assertEqual(config.reach_radius_xy_m, 2.6)
         self.assertEqual(config.reach_radius_z_m, 2.0)
+        self.assertEqual(config.intermediate_reach_radius_xy_m, 3.4)
         self.assertEqual(config.waypoint_timeout_s, 40.0)
-        self.assertEqual(config.resend_interval_s, 2.5)
+        self.assertEqual(config.resend_interval_s, 1.5)
         self.assertEqual(config.map_frame, 'callis_map')
+
+
+class SamRoadGlobalModeTest(unittest.TestCase):
+    """``mode='sam_road_global'`` must be accepted without a fallback."""
+
+    def test_mode_is_in_valid_modes(self):
+        self.assertIn('sam_road_global', mod.VALID_MODES)
+
+    def test_parse_accepts_sam_road_global(self):
+        mission = mod.parse_mission_payload(json.dumps({
+            'waypoints': [[0.0, 0.0, 7.0], [10.0, 0.0, 7.0]],
+            'mode': 'sam_road_global',
+        }))
+        self.assertIsNotNone(mission)
+        self.assertEqual(mission['mode'], 'sam_road_global')
+
+    def test_parse_normalises_case_and_whitespace(self):
+        mission = mod.parse_mission_payload(json.dumps({
+            'waypoints': [[0.0, 0.0, 7.0]],
+            'mode': '  SAM_ROAD_GLOBAL  ',
+        }))
+        self.assertIsNotNone(mission)
+        self.assertEqual(mission['mode'], 'sam_road_global')
+
+    def test_submit_mission_keeps_sam_road_global_mode(self):
+        core = mod.UavScoutExecutorCore()
+        core.update_bridge_state('READY')
+        mission = mod.parse_mission_payload(json.dumps({
+            'waypoints': [[0.0, 0.0, 7.0], [10.0, 0.0, 7.0]],
+            'mode': 'sam_road_global',
+            'mission_id': 'sam-1',
+        }))
+        self.assertIsNotNone(mission)
+        self.assertTrue(core.submit_mission(mission, 0.0))
+        self.assertEqual(core.mode, 'sam_road_global')
+
+        output = core.step(0.0)
+        self.assertEqual(output.state, mod.STATE_SCOUTING)
+        self.assertEqual(output.publish_goal_xyzyaw, (0.0, 0.0, 7.0, 0.0))
+        self.assertEqual(output.status_dict['mode'], 'sam_road_global')
+        self.assertEqual(output.status_dict['mission_id'], 'sam-1')
+
+
+class IntermediateReachRadiusTest(unittest.TestCase):
+    """Intermediate waypoints fly through wide; the final one must be tight."""
+
+    WAYPOINTS = [
+        (0.0, 0.0, 7.0, 0.0),
+        (30.0, 0.0, 7.0, 0.0),
+        (60.0, 0.0, 7.0, 0.0),
+    ]
+
+    def _core(self):
+        core = mod.UavScoutExecutorCore(mod.ScoutExecutorConfig())
+        core.update_bridge_state('READY')
+        return core
+
+    def _start(self, core):
+        mission = mod.parse_mission_payload(json.dumps({
+            'waypoints': [list(wp) for wp in self.WAYPOINTS],
+            'mission_id': 'reach',
+        }))
+        self.assertIsNotNone(mission)
+        self.assertTrue(core.submit_mission(mission, 0.0))
+        self.assertEqual(
+            core.step(0.0).publish_goal_xyzyaw, (0.0, 0.0, 7.0, 0.0)
+        )
+
+    def test_intermediate_advances_at_intermediate_radius(self):
+        core = self._core()
+        self._start(core)
+
+        # 3.1 m from the intermediate waypoint is outside the 2.6 m final
+        # radius but inside the 3.4 m fly-through radius -> advance.
+        core.update_uav_odom((3.1, 0.0, 7.0))
+        output = core.step(1.0)
+        self.assertEqual(output.status_dict['waypoint_idx'], 1)
+        self.assertEqual(output.publish_goal_xyzyaw, (30.0, 0.0, 7.0, 0.0))
+
+    def test_intermediate_does_not_advance_beyond_intermediate_radius(self):
+        core = self._core()
+        self._start(core)
+
+        core.update_uav_odom((3.6, 0.0, 7.0))
+        output = core.step(1.0)
+        self.assertEqual(output.status_dict['waypoint_idx'], 0)
+
+    def test_final_waypoint_requires_final_radius(self):
+        core = self._core()
+        self._start(core)
+
+        # Fly through the first (intermediate) waypoint at 3.1 m (inside 3.4 m).
+        core.update_uav_odom((3.1, 0.0, 7.0))
+        self.assertEqual(core.step(1.0).status_dict['waypoint_idx'], 1)
+
+        # Fly through the second (intermediate) waypoint at 3.0 m.
+        core.update_uav_odom((27.0, 0.0, 7.0))
+        output = core.step(2.0)
+        self.assertEqual(output.status_dict['waypoint_idx'], 2)
+        self.assertEqual(output.publish_goal_xyzyaw, (60.0, 0.0, 7.0, 0.0))
+
+        # 3.0 m from the final waypoint is inside the intermediate radius but
+        # outside the 2.6 m final radius -> the mission must NOT complete.
+        core.update_uav_odom((57.0, 0.0, 7.0))
+        output = core.step(3.0)
+        self.assertEqual(output.status_dict['waypoint_idx'], 2)
+        self.assertEqual(output.state, mod.STATE_SCOUTING)
+        self.assertEqual(output.status_dict['completed_missions'], 0)
+
+        # 2.5 m from the final waypoint is inside 2.6 m -> complete.
+        core.update_uav_odom((57.5, 0.0, 7.0))
+        finished = core.step(4.0)
+        self.assertEqual(finished.state, mod.STATE_HOVER_STANDBY)
+        self.assertEqual(finished.status_dict['completed_missions'], 1)
+        self.assertIsNone(finished.publish_goal_xyzyaw)
+
+    def test_single_waypoint_mission_uses_final_radius(self):
+        core = mod.UavScoutExecutorCore(mod.ScoutExecutorConfig())
+        core.update_bridge_state('READY')
+        mission = mod.parse_mission_payload(json.dumps({
+            'waypoints': [[10.0, 0.0, 7.0]],
+            'mission_id': 'single',
+        }))
+        self.assertIsNotNone(mission)
+        self.assertTrue(core.submit_mission(mission, 0.0))
+        core.step(0.0)
+
+        core.update_uav_odom((6.0, 0.0, 7.0))
+        output = core.step(1.0)
+        self.assertEqual(output.state, mod.STATE_SCOUTING)
+        self.assertEqual(output.status_dict['completed_missions'], 0)
+
+        core.update_uav_odom((7.5, 0.0, 7.0))
+        finished = core.step(2.0)
+        self.assertEqual(finished.state, mod.STATE_HOVER_STANDBY)
+        self.assertEqual(finished.status_dict['completed_missions'], 1)
+
+    def test_z_tolerance_still_applies_to_intermediate_waypoints(self):
+        core = self._core()
+        self._start(core)
+
+        core.update_uav_odom((1.0, 0.0, 12.0))
+        output = core.step(1.0)
+        self.assertEqual(output.status_dict['waypoint_idx'], 0)
 
 
 class NoTopLevelRosTest(unittest.TestCase):

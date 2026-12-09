@@ -82,10 +82,15 @@ class MoveBaseBridgeConfig:
     retry_backoff_s: float = 3.0
     map_frame: str = "callis_map"
     enable_uav_scout: bool = False
-    scout_request_cooldown_s: float = 8.0
+    scout_policy: str = "leapfrog"  # "sequential" (Scout-then-Execute) or "leapfrog"
+    verified_confirm_count: int = 2
+    sequential_scout_timeout_s: float = 120.0
+    stagnation_timeout_s: float = 28.0
+    scout_request_cooldown_s: float = 10.0
     scout_wait_timeout_s: float = 40.0
-    scout_retarget_dist_m: float = 6.0
+    scout_retarget_dist_m: float = 10.0
     resume_unknown_ratio: float = 0.22
+    hold_resume_cooldown_s: float = 8.0
 
 
 @dataclass
@@ -160,9 +165,19 @@ class MoveBaseMissionBridge:
         self.last_scout_request_s: float = -math.inf
         self.last_scout_target_xy: Optional[_XY] = None
         self.scout_wait_started_s: Optional[float] = None
+        self.scout_wait_start_road_cells: int = 0
         self.scout_wait_total_s: float = 0.0
+        self.hold_cooldown_until_s: float = -math.inf
         self.flank_sweep_pending: bool = False
         self._standby_sent_for_arrival: bool = False
+        self.verified_streak: int = 0
+        self.last_verified_revision: int = -1
+        self.last_verified_s: float = -math.inf
+        self.corridor_verified_ready: bool = False
+        self._pending_cancel_for_scout: bool = False
+        self._nav_best_goal_dist_m: float = math.inf
+        self._nav_last_progress_s: Optional[float] = None
+        self._reverify_wait_mission_id: Optional[int] = None
 
     # ------------------------------------------------------------------
     # Small helpers
@@ -271,19 +286,59 @@ class MoveBaseMissionBridge:
         target_xy: _XY,
         now_s: float,
         force: bool = False,
+        pose: Optional[_XYYAW] = None,
     ) -> bool:
         if force or self.last_scout_target_xy is None:
             return True
-        moved = self._distance(target_xy, self.last_scout_target_xy)
-        if moved >= max(0.5, float(self.config.scout_retarget_dist_m)):
-            return True
         uav_state = str(self.uav_scout_status.get("state", "")).upper()
+        uav_mode = str(self.uav_scout_status.get("mode", "")).strip().lower()
         if uav_state == "WAIT_BRIDGE" and self.scout_requests_sent > 0:
             return False
-        uav_idle = uav_state in ("", "HOVER_STANDBY", "IDLE", "COMPLETED")
+        # Do not preempt an in-flight SAM-Road global route with incremental
+        # corridor hops; let SUPER fly the street-following global route smoothly.
+        if uav_state == "SCOUTING" and uav_mode == "sam_road_global":
+            return False
         elapsed = float(now_s) - self.last_scout_request_s
-        if uav_idle and elapsed >= max(1.0, float(self.config.scout_request_cooldown_s)):
+        moved = self._distance(target_xy, self.last_scout_target_xy)
+        if moved >= max(0.5, float(self.config.scout_retarget_dist_m)):
+            # Avoid rapid preemption storms right after ANY mission dispatch
+            # (including the 50-200 ms window before uav_scout_executor echoes
+            # state="SCOUTING"), and never yank an actively scouting UAV
+            # backward along the same corridor.
+            if elapsed < 4.0:
+                return False
+            if uav_state == "SCOUTING" and pose is not None:
+                ux, uy = float(pose[0]), float(pose[1])
+                old_dx = self.last_scout_target_xy[0] - ux
+                old_dy = self.last_scout_target_xy[1] - uy
+                new_dx = float(target_xy[0]) - ux
+                new_dy = float(target_xy[1]) - uy
+                old_d = math.hypot(old_dx, old_dy)
+                new_d = math.hypot(new_dx, new_dy)
+                if old_d > 1.0 and new_d > 1.0:
+                    cos_ang = (old_dx * new_dx + old_dy * new_dy) / (old_d * new_d)
+                    if cos_ang > 0.65 and new_d < old_d:
+                        return False
             return True
+        uav_idle = uav_state in ("", "HOVER_STANDBY", "IDLE", "COMPLETED")
+        if uav_idle:
+            raw_done = self.uav_scout_status.get("last_completed_mission_id", 0)
+            try:
+                done_id = int(raw_done or 0)
+            except (TypeError, ValueError):
+                done_id = 0
+            # When the UAV has already finished its last mission and is idling
+            # in HOVER_STANDBY, dispatch the next leg promptly (2 s) instead of
+            # letting the aerial scout sit idle for 10 s.
+            if (
+                uav_state in ("HOVER_STANDBY", "COMPLETED")
+                and self.active_scout_mission_id > 0
+                and done_id >= self.active_scout_mission_id
+                and elapsed >= 2.0
+            ):
+                return True
+            if elapsed >= max(1.0, float(self.config.scout_request_cooldown_s)):
+                return True
         return False
 
     def _default_corridor_target(self, pose: Optional[_XYYAW]) -> Optional[_XY]:
@@ -379,13 +434,33 @@ class MoveBaseMissionBridge:
         self.pending_dispatch = True
         self.wait_started_s = None
         self.scout_wait_started_s = None
+        self.hold_cooldown_until_s = -math.inf
         self.flank_sweep_pending = False
         self.last_scout_target_xy = None
         self.corridor_assessment = None
         self._standby_sent_for_arrival = False
+        self.verified_streak = 0
+        self.last_verified_revision = -1
+        self.last_verified_s = -math.inf
+        self.corridor_verified_ready = False
+        self._pending_cancel_for_scout = False
+        self._nav_best_goal_dist_m = math.inf
+        self._nav_last_progress_s = None
+        self._reverify_wait_mission_id = None
         self.last_status_code = None
 
-        if self._road_ready():
+        if (
+            self.config.enable_uav_scout
+            and str(self.config.scout_policy).strip().lower() == "sequential"
+            and not self.static_map_loaded
+        ):
+            self.pending_dispatch = False
+            self.state = STATE_WAITING_UAV_SCOUT
+            self.scout_wait_started_s = float(now_s)
+            self.scout_wait_start_road_cells = int(self.road_cell_count)
+            self._pending_cancel_for_scout = True
+            self.reason = "sequential_scouting_corridor"
+        elif self._road_ready():
             self.state = STATE_NAVIGATING
             self.reason = "goal_set_ready"
         else:
@@ -636,14 +711,268 @@ class MoveBaseMissionBridge:
                 self.wait_started_s = None
                 self.reason = "live_road_wait_timeout_fallback"
 
+        # ------------------------------------------------------------------
+        # Paradigm A: Sequential Scout-then-Execute (UAV verifies full known
+        # connected corridor before UGV departs; zero blind driving).
+        # ------------------------------------------------------------------
+        is_sequential = (
+            self.config.enable_uav_scout
+            and str(self.config.scout_policy).strip().lower() == "sequential"
+            and not self.static_map_loaded
+        )
+        if is_sequential:
+            ca = self.corridor_assessment
+            uav_state_now = str(self.uav_scout_status.get("state", "")).upper()
+            cancel_now = bool(self._pending_cancel_for_scout)
+            self._pending_cancel_for_scout = False
+
+            if self.state == STATE_WAITING_UAV_SCOUT:
+                if self.scout_wait_started_s is None:
+                    self.scout_wait_started_s = float(now_s)
+                    self.scout_wait_start_road_cells = int(self.road_cell_count)
+                wait_elapsed = float(now_s) - self.scout_wait_started_s
+
+                corridor_verified = bool(
+                    ca is not None and getattr(ca, "corridor_verified", False)
+                )
+                if corridor_verified:
+                    if (
+                        self.map_revision != self.last_verified_revision
+                        or (float(now_s) - self.last_verified_s) >= 1.5
+                    ):
+                        self.verified_streak += 1
+                        self.last_verified_revision = self.map_revision
+                        self.last_verified_s = float(now_s)
+                else:
+                    self.verified_streak = 0
+
+                # If we entered WAITING_UAV_SCOUT because of a stagnation/blockage
+                # flank_sweep, wait for the UAV to actually complete that sweep
+                # (or hit a 35 s cap) before allowing stale corridor_verified to
+                # prematurely cancel the sweep and send UAV back to overwatch.
+                reverify_pending = self._reverify_wait_mission_id is not None
+                if reverify_pending:
+                    raw_done = self.uav_scout_status.get("last_completed_mission_id", 0)
+                    try:
+                        done_id = int(raw_done or 0)
+                    except (TypeError, ValueError):
+                        done_id = 0
+                    if done_id >= int(self._reverify_wait_mission_id) or wait_elapsed >= 35.0:
+                        self._reverify_wait_mission_id = None
+                        reverify_pending = False
+
+                need_confirms = max(1, int(self.config.verified_confirm_count))
+                verified_ok = (not reverify_pending) and (self.verified_streak >= need_confirms)
+                timed_out = wait_elapsed >= max(
+                    15.0, float(self.config.sequential_scout_timeout_s)
+                )
+
+                if verified_ok or timed_out:
+                    self.scout_wait_total_s += max(0.0, wait_elapsed)
+                    self.scout_wait_started_s = None
+                    self._reverify_wait_mission_id = None
+                    self.corridor_verified_ready = bool(verified_ok)
+                    self._nav_best_goal_dist_m = math.inf
+                    self._nav_last_progress_s = float(now_s)
+                    self.state = STATE_NAVIGATING
+                    self.pending_dispatch = True
+                    self.reason = (
+                        "sequential_corridor_verified"
+                        if verified_ok
+                        else "sequential_scout_timeout_fallback"
+                    )
+                    # Send UAV to destination overwatch so it clears the road
+                    # above Husky while watching over the goal area.
+                    if self.goal_xy is not None:
+                        scout_req = self._build_scout_request(
+                            self.goal_xy,
+                            pose,
+                            now_s,
+                            "overwatch",
+                            "sequential_goal_overwatch",
+                        )
+                else:
+                    cand_target = (
+                        getattr(ca, "scout_target_xy", None)
+                        if ca is not None
+                        else None
+                    ) or self._default_corridor_target(pose) or self.goal_xy
+
+                    if reverify_pending:
+                        # Let the summoned bottleneck flank_sweep finish
+                        # without being overwritten by a generic corridor req.
+                        pass
+                    elif self.flank_sweep_pending and cand_target is not None:
+                        self.flank_sweep_pending = False
+                        scout_req = self._build_scout_request(
+                            cand_target,
+                            pose,
+                            now_s,
+                            "flank_sweep",
+                            "sequential_blocked_flank_sweep",
+                        )
+                    elif cand_target is not None and self._should_issue_scout(
+                        cand_target,
+                        now_s,
+                        force=(self.last_scout_target_xy is None),
+                        pose=pose,
+                    ):
+                        repeat_near = (
+                            self.last_scout_target_xy is not None
+                            and self._distance(cand_target, self.last_scout_target_xy) < 6.0
+                            and uav_state_now in ("HOVER_STANDBY", "IDLE", "COMPLETED")
+                        )
+                        req_mode = "flank_sweep" if repeat_near else "corridor"
+                        req_reason = (
+                            "sequential_flank_sweep"
+                            if repeat_near
+                            else (
+                                str(getattr(ca, "reason", "sequential_corridor_scout"))
+                                if ca is not None
+                                else "initial_sequential_corridor_scout"
+                            )
+                        )
+                        scout_req = self._build_scout_request(
+                            cand_target, pose, now_s, req_mode, req_reason
+                        )
+                    return self._action(
+                        cancel_goal=cancel_now,
+                        state=STATE_WAITING_UAV_SCOUT,
+                        reason="sequential_scouting_corridor",
+                        scout_request=scout_req,
+                    )
+            elif self.state == STATE_NAVIGATING:
+                # Track UGV progress toward goal; if TEB oscillates for >=30 s
+                # without making 1.5 m net progress, summon a local flank_sweep
+                # ahead of UGV to re-map the bottleneck cleanly.
+                if pose is not None and self.goal_xy is not None:
+                    cur_dist = self._distance((pose[0], pose[1]), self.goal_xy)
+                    if self._nav_last_progress_s is None:
+                        self._nav_best_goal_dist_m = cur_dist
+                        self._nav_last_progress_s = float(now_s)
+                    elif cur_dist <= self._nav_best_goal_dist_m - 1.5:
+                        self._nav_best_goal_dist_m = cur_dist
+                        self._nav_last_progress_s = float(now_s)
+                    elif (
+                        cur_dist > float(self.config.goal_tolerance_m) + 1.5
+                        and (float(now_s) - self._nav_last_progress_s)
+                        >= max(5.0, float(self.config.stagnation_timeout_s))
+                    ):
+                        self._nav_last_progress_s = float(now_s)
+                        self._nav_best_goal_dist_m = cur_dist
+                        self.flank_sweep_pending = True
+
+                if self.flank_sweep_pending:
+                    # Unexpected blockage/stagnation during execution: pause UGV,
+                    # flank-sweep ahead of UGV and re-verify a clean detour.
+                    self.flank_sweep_pending = False
+                    self.verified_streak = 0
+                    self.corridor_verified_ready = False
+                    self.state = STATE_WAITING_UAV_SCOUT
+                    self.scout_wait_started_s = float(now_s)
+                    self.scout_wait_start_road_cells = int(self.road_cell_count)
+                    self.pending_dispatch = False
+                    self.reason = "sequential_reverify_after_blockage"
+                    # Aim flank_sweep right over the immediate bottleneck (6 m
+                    # ahead of UGV toward goal) so the 3-point sweep re-maps
+                    # the exact intersection/obstacle trapping Husky.
+                    cand_target = None
+                    if pose is not None and self.goal_xy is not None:
+                        dx_b = self.goal_xy[0] - pose[0]
+                        dy_b = self.goal_xy[1] - pose[1]
+                        d_b = math.hypot(dx_b, dy_b)
+                        if d_b > 1e-6:
+                            step_b = min(6.0, d_b)
+                            cand_target = (
+                                pose[0] + dx_b / d_b * step_b,
+                                pose[1] + dy_b / d_b * step_b,
+                            )
+                    if cand_target is None:
+                        cand_target = (
+                            self._default_corridor_target(pose)
+                            or (getattr(ca, "scout_target_xy", None) if ca is not None else None)
+                            or self.goal_xy
+                        )
+                    if cand_target is not None:
+                        scout_req = self._build_scout_request(
+                            cand_target,
+                            pose,
+                            now_s,
+                            "flank_sweep",
+                            "sequential_stalled_flank_sweep",
+                        )
+                        self._reverify_wait_mission_id = int(self.active_scout_mission_id)
+                    return self._action(
+                        cancel_goal=True,
+                        state=STATE_WAITING_UAV_SCOUT,
+                        reason=self.reason,
+                        scout_request=scout_req,
+                    )
+
         # Demand-driven leapfrog scouting & frontier hold state machine
-        if self.config.enable_uav_scout and self.corridor_assessment is not None:
+        if (
+            self.config.enable_uav_scout
+            and not is_sequential
+            and self.corridor_assessment is not None
+        ):
             ca = self.corridor_assessment
             target_xy = getattr(ca, "scout_target_xy", None) or self._default_corridor_target(pose)
             needs_scout = bool(getattr(ca, "needs_scout", False))
             should_hold = bool(getattr(ca, "should_hold_ugv", False))
             horizon_unk = float(getattr(ca, "horizon_unknown_ratio", 0.0))
+            full_unk = float(getattr(ca, "full_unknown_ratio", 0.0))
             horizon_road = float(getattr(ca, "horizon_road_ratio", 0.0))
+            uav_state_now = str(self.uav_scout_status.get("state", "")).upper()
+            uav_idle_ready = (
+                uav_state_now in ("HOVER_STANDBY", "IDLE", "COMPLETED")
+                and bool(self.uav_scout_status.get("bridge_ready", False))
+            )
+            # Proactive full-corridor advance: if the fast aerial scout is idle
+            # while the remaining corridor to the goal still has >= 12% unknown
+            # space, immediately keep pushing UAV toward the goal so GlobalPlanner
+            # gets full road visibility before the UGV even arrives.
+            if (
+                not needs_scout
+                and uav_idle_ready
+                and full_unk >= 0.12
+                and getattr(ca, "first_unknown_xy", None) is not None
+            ):
+                needs_scout = True
+
+            # Guard against transient GlobalPlanner back-flip sending UAV in the
+            # opposite direction of a distant goal when the direct corridor is
+            # still mostly unmapped.
+            if (
+                target_xy is not None
+                and pose is not None
+                and self.goal_xy is not None
+                and full_unk >= 0.40
+            ):
+                gx_v = self.goal_xy[0] - pose[0]
+                gy_v = self.goal_xy[1] - pose[1]
+                g_dist = math.hypot(gx_v, gy_v)
+                tx_v = target_xy[0] - pose[0]
+                ty_v = target_xy[1] - pose[1]
+                t_dist = math.hypot(tx_v, ty_v)
+                if g_dist > 20.0 and t_dist > 2.0:
+                    cos_g = (gx_v * tx_v + gy_v * ty_v) / (g_dist * t_dist)
+                    if cos_g < -0.15:
+                        # Advance forward from UAV (or UGV) directly toward goal.
+                        uav_xy_s = self.uav_scout_status.get("uav_xy")
+                        anchor = (
+                            (float(uav_xy_s[0]), float(uav_xy_s[1]))
+                            if isinstance(uav_xy_s, (list, tuple)) and len(uav_xy_s) >= 2
+                            else (pose[0], pose[1])
+                        )
+                        adx = self.goal_xy[0] - anchor[0]
+                        ady = self.goal_xy[1] - anchor[1]
+                        ad = math.hypot(adx, ady)
+                        step = min(16.0, ad)
+                        if ad > 1.0:
+                            target_xy = (
+                                anchor[0] + adx / ad * step,
+                                anchor[1] + ady / ad * step,
+                            )
 
             if self.flank_sweep_pending and target_xy is not None:
                 self.flank_sweep_pending = False
@@ -651,18 +980,28 @@ class MoveBaseMissionBridge:
                     target_xy, pose, now_s, "flank_sweep", "ugv_blocked_flank_sweep"
                 )
             elif needs_scout and target_xy is not None and scout_req is None:
-                if self._should_issue_scout(target_xy, now_s):
+                if self._should_issue_scout(target_xy, now_s, pose=pose):
+                    # If the UAV just finished scouting nearly this exact target
+                    # and the corridor is still blind/non-road, escalate to a
+                    # lateral flank_sweep to uncover parallel streets.
+                    repeat_near = (
+                        self.last_scout_target_xy is not None
+                        and self._distance(target_xy, self.last_scout_target_xy) < 6.0
+                        and uav_state_now in ("HOVER_STANDBY", "IDLE", "COMPLETED")
+                    )
+                    req_mode = "flank_sweep" if repeat_near else "corridor"
                     scout_req = self._build_scout_request(
                         target_xy,
                         pose,
                         now_s,
-                        "corridor",
+                        req_mode,
                         str(getattr(ca, "reason", "corridor_unknown_frontier")),
                     )
 
             if self.state == STATE_WAITING_UAV_SCOUT:
                 if self.scout_wait_started_s is None:
                     self.scout_wait_started_s = float(now_s)
+                    self.scout_wait_start_road_cells = int(self.road_cell_count)
                 wait_elapsed = float(now_s) - self.scout_wait_started_s
                 raw_done_id = self.uav_scout_status.get("last_completed_mission_id", 0)
                 try:
@@ -674,14 +1013,23 @@ class MoveBaseMissionBridge:
                     and self.active_scout_mission_id > 0
                     and str(self.uav_scout_status.get("state", "")).upper() in ("HOVER_STANDBY", "IDLE", "COMPLETED")
                 )
+                dist_unk = float(getattr(ca, "dist_to_first_unknown_m", 0.0))
+                road_grew = (
+                    wait_elapsed >= 4.0
+                    and (int(self.road_cell_count) - int(self.scout_wait_start_road_cells)) >= 1500
+                )
                 cleared = (
                     horizon_unk <= float(self.config.resume_unknown_ratio)
-                    or (not should_hold and horizon_road >= 0.25)
+                    or (not should_hold and (horizon_road >= 0.25 or dist_unk >= 8.0))
+                    or road_grew
                 )
                 timed_out = wait_elapsed >= max(1.0, float(self.config.scout_wait_timeout_s))
                 if cleared or uav_done or timed_out:
                     self.scout_wait_total_s += max(0.0, wait_elapsed)
                     self.scout_wait_started_s = None
+                    self.hold_cooldown_until_s = float(now_s) + max(
+                        0.0, float(self.config.hold_resume_cooldown_s)
+                    )
                     self.state = STATE_NAVIGATING
                     self.pending_dispatch = True
                     self.reason = (
@@ -695,14 +1043,32 @@ class MoveBaseMissionBridge:
                         reason="waiting_uav_scout_frontier",
                         scout_request=scout_req,
                     )
-            elif self.state == STATE_NAVIGATING and should_hold:
+            elif (
+                self.state == STATE_NAVIGATING
+                and should_hold
+                and float(now_s) >= self.hold_cooldown_until_s
+            ):
                 self.state = STATE_WAITING_UAV_SCOUT
                 self.scout_wait_started_s = float(now_s)
+                self.scout_wait_start_road_cells = int(self.road_cell_count)
                 self.pending_dispatch = False
                 self.reason = "holding_for_uav_scout"
-                if scout_req is None and target_xy is not None:
+                uav_state = str(self.uav_scout_status.get("state", "")).upper()
+                uav_idle = uav_state in ("", "HOVER_STANDBY", "IDLE", "COMPLETED")
+                if scout_req is None and target_xy is not None and (
+                    uav_idle or self._should_issue_scout(target_xy, now_s, pose=pose)
+                ):
+                    repeat_near = (
+                        self.last_scout_target_xy is not None
+                        and self._distance(target_xy, self.last_scout_target_xy) < 6.0
+                        and uav_state in ("HOVER_STANDBY", "IDLE", "COMPLETED")
+                    )
                     scout_req = self._build_scout_request(
-                        target_xy, pose, now_s, "corridor", "frontier_hold_scout"
+                        target_xy,
+                        pose,
+                        now_s,
+                        "flank_sweep" if repeat_near else "corridor",
+                        "frontier_hold_flank_sweep" if repeat_near else "frontier_hold_scout",
                     )
                 return self._action(
                     cancel_goal=True,
@@ -799,6 +1165,13 @@ class MoveBaseMissionBridge:
             "last_status_code": self.last_status_code,
             "retry_at_s": self.retry_at_s,
             "enable_uav_scout": bool(self.config.enable_uav_scout),
+            "scout_policy": str(self.config.scout_policy),
+            "corridor_verified": bool(
+                getattr(self.corridor_assessment, "corridor_verified", False)
+                if self.corridor_assessment is not None
+                else False
+            ),
+            "verified_streak": int(self.verified_streak),
             "scout_requests_sent": int(self.scout_requests_sent),
             "active_scout_mission_id": int(self.active_scout_mission_id),
             "last_scout_target_xy": (

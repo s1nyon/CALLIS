@@ -70,6 +70,7 @@ class UgvLidarObstacleFilter {
                            std::string("/ugv/clearing_scan"));
     pnh.param<std::string>("target_frame", target_frame_,
                            std::string("base_link"));
+    pnh.param<std::string>("level_frame", level_frame_, std::string("odom"));
 
     pnh.param<double>("min_range_m", min_range_m_, 0.55);
     pnh.param<double>("max_range_m", max_range_m_, 18.0);
@@ -172,6 +173,22 @@ class UgvLidarObstacleFilter {
       return;
     }
 
+    // Remove roll/pitch tilt (gravity-level Z) using level_frame_ -> target_frame_
+    // so Husky braking/acceleration pitch never lifts far-range flat asphalt
+    // rings above obstacle_min_height_m_.
+    Eigen::Matrix3f level_rot = Eigen::Matrix3f::Identity();
+    if (!level_frame_.empty() && level_frame_ != target_frame_) {
+      Eigen::Isometry3f tf_level_to_target = Eigen::Isometry3f::Identity();
+      if (lookupTransformPair(level_frame_, target_frame_, msg->header.stamp,
+                              tf_level_to_target)) {
+        const Eigen::Matrix3f R = tf_level_to_target.linear();
+        const float yaw = std::atan2(R(1, 0), R(0, 0));
+        const Eigen::Matrix3f R_yaw_inv =
+            Eigen::AngleAxisf(-yaw, Eigen::Vector3f::UnitZ()).toRotationMatrix();
+        level_rot = R_yaw_inv * R;
+      }
+    }
+
     const float range_min = static_cast<float>(min_range_m_);
     const float range_max = static_cast<float>(max_range_m_);
     const float range_min_sq = range_min * range_min;
@@ -179,7 +196,9 @@ class UgvLidarObstacleFilter {
 
     // ---- 2./3. transform, drop non-finite / self / out-of-range points ---
     std::vector<Eigen::Vector3f> points;
+    std::vector<float> points_level_z;
     points.reserve(static_cast<size_t>(msg->width) * msg->height);
+    points_level_z.reserve(static_cast<size_t>(msg->width) * msg->height);
 
     sensor_msgs::PointCloud2ConstIterator<float> iter_x(*msg, "x");
     sensor_msgs::PointCloud2ConstIterator<float> iter_y(*msg, "y");
@@ -204,7 +223,9 @@ class UgvLidarObstacleFilter {
         continue;
       }
 
+      const Eigen::Vector3f p_lvl = level_rot * p;
       points.push_back(p);
+      points_level_z.push_back(p_lvl.z());
     }
 
     // ---- 4. local ground min-z grid over [-max_range, +max_range]^2 ------
@@ -233,15 +254,17 @@ class UgvLidarObstacleFilter {
     const float ground_high_z = static_cast<float>(ground_max_abs_z_m_);
     double ground_sum = 0.0;
     size_t ground_cnt = 0;
-    for (const Eigen::Vector3f& p : points) {
-      if (p.z() < ground_low_z || p.z() > ground_high_z) {
+    for (size_t i = 0; i < points.size(); ++i) {
+      const Eigen::Vector3f& p = points[i];
+      const float pz = points_level_z[i];
+      if (pz < ground_low_z || pz > ground_high_z) {
         continue;
       }
       float& cell = cell_min_z[gridIndex(p.x(), p.y())];
       if (!std::isfinite(cell)) {
-        cell = p.z();
+        cell = pz;
       } else {
-        cell = std::min(cell, p.z());
+        cell = std::min(cell, pz);
       }
     }
     for (float v : cell_min_z) {
@@ -293,10 +316,12 @@ class UgvLidarObstacleFilter {
     std::unordered_set<int64_t> voxel_keys;
     voxel_keys.reserve(points.size() / 4 + 64);
 
-    for (const Eigen::Vector3f& p : points) {
+    for (size_t i = 0; i < points.size(); ++i) {
+      const Eigen::Vector3f& p = points[i];
+      const float pz = points_level_z[i];
       const float local_ground_z = ground_z[gridIndex(p.x(), p.y())];
-      const float height = p.z() - local_ground_z;
-      if (height < min_height || height > max_height || p.z() < abs_floor) {
+      const float height = pz - local_ground_z;
+      if (height < min_height || height > max_height || pz < abs_floor) {
         continue;
       }
 
@@ -370,27 +395,34 @@ class UgvLidarObstacleFilter {
   // latest available transform before giving up on this cloud.
   bool lookupTransform(const std::string& source_frame, const ros::Time& stamp,
                        Eigen::Isometry3f& tf_out) {
+    return lookupTransformPair(target_frame_, source_frame, stamp, tf_out);
+  }
+
+  bool lookupTransformPair(const std::string& dest_frame,
+                           const std::string& source_frame,
+                           const ros::Time& stamp,
+                           Eigen::Isometry3f& tf_out) {
     geometry_msgs::TransformStamped tf_msg;
     const ros::Duration timeout(tf_timeout_s_);
 
     try {
       tf_msg =
-          tf_buffer_.lookupTransform(target_frame_, source_frame, stamp, timeout);
+          tf_buffer_.lookupTransform(dest_frame, source_frame, stamp, timeout);
     } catch (const tf2::TransformException& ex) {
       try {
-        tf_msg = tf_buffer_.lookupTransform(target_frame_, source_frame,
+        tf_msg = tf_buffer_.lookupTransform(dest_frame, source_frame,
                                             ros::Time(0), timeout);
       } catch (const tf2::TransformException& ex_latest) {
         ROS_WARN_THROTTLE(2.0,
                           "[ugv_lidar_obstacle_filter] tf %s -> %s failed: %s",
-                          source_frame.c_str(), target_frame_.c_str(),
+                          source_frame.c_str(), dest_frame.c_str(),
                           ex_latest.what());
         return false;
       }
       ROS_DEBUG_THROTTLE(2.0,
                          "[ugv_lidar_obstacle_filter] stamped tf %s -> %s "
                          "failed (%s); used latest transform.",
-                         source_frame.c_str(), target_frame_.c_str(), ex.what());
+                         source_frame.c_str(), dest_frame.c_str(), ex.what());
     }
 
     const auto& t = tf_msg.transform.translation;
@@ -433,6 +465,7 @@ class UgvLidarObstacleFilter {
   std::string obstacles_topic_;
   std::string clearing_scan_topic_;
   std::string target_frame_;
+  std::string level_frame_;
 
   double min_range_m_ = 0.55;
   double max_range_m_ = 18.0;

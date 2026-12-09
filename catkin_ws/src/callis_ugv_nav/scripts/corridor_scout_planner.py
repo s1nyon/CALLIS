@@ -72,6 +72,9 @@ class CorridorScoutConfig:
     flank_sweep_offset_m: float = 12.0
     min_retarget_dist_m: float = 6.0
     corridor_half_width_m: float = 1.6  # lateral sample check around path centerline
+    verified_max_unknown_ratio: float = 0.04
+    verified_max_unknown_run_m: float = 1.0
+    verified_min_road_ratio: float = 0.20
 
 
 @dataclass
@@ -90,6 +93,9 @@ class CorridorAssessment:
     scout_target_xy: Optional[tuple] = None
     sample_count: int = 0
     reason: str = ""
+    max_unknown_run_m: float = 0.0
+    goal_known: bool = False
+    corridor_verified: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -376,6 +382,9 @@ def analyze_corridor(
                 "no semantic grid: corridor treated as 100% unknown; "
                 "hold UGV and launch scout immediately"
             ),
+            max_unknown_run_m=float(distances[-1]) if distances else 0.0,
+            goal_known=False,
+            corridor_verified=False,
         )
 
     full_unknown_ratio = sum(unknown) / float(sample_count)
@@ -393,7 +402,24 @@ def analyze_corridor(
         sum(road[i] for i in horizon_idx) / float(len(horizon_idx))
     )
 
-    first_idx = next((i for i, flag in enumerate(unknown) if flag), None)
+    # Find first *real* unknown frontier (at least 2 contiguous unknown samples
+    # = ~1.0 m) so isolated 1-cell LiDAR holes or a shadow speck under the UGV's
+    # own chassis do not trigger false 0 m frontier holds.
+    min_run = 2 if sample_count >= 2 else 1
+    first_idx = None
+    run_len = 0
+    for i, flag in enumerate(unknown):
+        if flag:
+            run_len += 1
+            if run_len >= min_run:
+                first_idx = i - run_len + 1
+                break
+        else:
+            run_len = 0
+    if first_idx is None:
+        # Fallback if only the final single sample at the goal is unknown.
+        if sample_count > 0 and unknown[-1]:
+            first_idx = sample_count - 1
     if first_idx is None:
         dist_to_first_unknown = math.inf
         first_unknown_xy = None
@@ -455,6 +481,32 @@ def analyze_corridor(
         or (horizon_road_ratio < 0.05 and horizon_unknown_ratio >= 0.70)
     )
 
+    # Compute longest contiguous unknown gap along the full corridor so
+    # sequential Scout-then-Execute verifies true end-to-end connectivity while
+    # ignoring isolated 1-cell LiDAR pinholes.
+    max_run_samples = 0
+    cur_run = 0
+    for flag in unknown:
+        if flag:
+            cur_run += 1
+            if cur_run > max_run_samples:
+                max_run_samples = cur_run
+        else:
+            cur_run = 0
+    max_unknown_run_m = float(max_run_samples) * float(cfg.sample_step_m)
+    lethal_ratio = sum(lethal) / float(sample_count)
+    goal_known = bool(sample_count > 0 and (not unknown[-1]) and (not lethal[-1]))
+    corridor_verified = bool(
+        goal_known
+        and full_unknown_ratio <= float(cfg.verified_max_unknown_ratio)
+        and max_unknown_run_m <= float(cfg.verified_max_unknown_run_m) + 1e-9
+        and lethal_ratio <= 0.02
+        and (
+            full_road_ratio >= float(cfg.verified_min_road_ratio)
+            or (lethal_ratio == 0.0 and full_unknown_ratio == 0.0)
+        )
+    )
+
     if first_unknown_xy is None:
         frontier_txt = "no unknown ahead"
     else:
@@ -467,16 +519,18 @@ def analyze_corridor(
         else "no safe advance point"
     )
     reason = (
-        "horizon unknown={:.2f} road={:.2f}; full unknown={:.2f} road={:.2f}; "
-        "{}; {}; scout={}; hold={}".format(
+        "horizon unknown={:.2f} road={:.2f}; full unknown={:.2f} road={:.2f} "
+        "max_gap={:.1f}m; {}; {}; scout={}; hold={}; verified={}".format(
             horizon_unknown_ratio,
             horizon_road_ratio,
             full_unknown_ratio,
             full_road_ratio,
+            max_unknown_run_m,
             frontier_txt,
             safe_txt,
             "yes" if needs_scout else "no",
             "yes" if should_hold_ugv else "no",
+            "yes" if corridor_verified else "no",
         )
     )
 
@@ -493,6 +547,9 @@ def analyze_corridor(
         scout_target_xy=scout_target_xy,
         sample_count=int(sample_count),
         reason=reason,
+        max_unknown_run_m=float(max_unknown_run_m),
+        goal_known=bool(goal_known),
+        corridor_verified=bool(corridor_verified),
     )
 
 
@@ -551,6 +608,10 @@ def plan_uav_scout_waypoints(
         if goal is not None and _dist(ugv, goal) > _EPS:
             yaw = _yaw_to(ugv, goal)
         return [(float(ugv[0]), float(ugv[1]), z, float(yaw))]
+
+    if mode_key == "overwatch":
+        yaw = _yaw_to(target, ugv) if _dist(target, ugv) > _EPS else 0.0
+        return [(float(target[0]), float(target[1]), z, float(yaw))]
 
     standoff = max(0.0, float(cfg.camera_standoff_m))
     overflight = max(0.0, float(cfg.overflight_past_m))
@@ -611,9 +672,8 @@ def plan_uav_scout_waypoints(
     )
 
     skip_approach = bool(
-        d_uav_target < standoff - 1e-9
-        and backtrack_m > 4.0
-        and low <= d_uav_target <= high
+        backtrack_m > 3.0
+        and d_uav_target <= high
         and facing
     )
 
@@ -622,6 +682,24 @@ def plan_uav_scout_waypoints(
         waypoints.append(
             (float(approach[0]), float(approach[1]), z, float(approach_yaw))
         )
+    # Never emit a single zero-distance no-op waypoint that the UAV is already
+    # hovering on top of (which would finish in 0.1 s without mapping new area).
+    if not waypoints and _dist(uav, overflight_xy) <= 3.5:
+        if goal is not None and _dist(uav, goal) > 4.0:
+            advance = min(_dist(uav, goal), max(overflight + 10.0, 14.0))
+            step_dir = _unit((goal[0] - uav[0], goal[1] - uav[1]), g_dir)
+            overflight_xy = (
+                uav[0] + advance * step_dir[0],
+                uav[1] + advance * step_dir[1],
+            )
+            overflight_yaw = math.atan2(step_dir[1], step_dir[0])
+        else:
+            n_dir = (-g_dir[1], g_dir[0])
+            overflight_xy = (
+                target[0] + float(cfg.flank_sweep_offset_m) * n_dir[0],
+                target[1] + float(cfg.flank_sweep_offset_m) * n_dir[1],
+            )
+            overflight_yaw = _yaw_to(overflight_xy, target)
     waypoints.append(
         (float(overflight_xy[0]), float(overflight_xy[1]), z, float(overflight_yaw))
     )
