@@ -77,8 +77,9 @@ def resample_to_gsd(
     if new_w == geotransform.width_px and new_h == geotransform.height_px:
         return rgb.copy(), geotransform
 
+    resample = getattr(Image, "Resampling", Image).BILINEAR
     resized = np.asarray(
-        Image.fromarray(rgb, mode="RGB").resize((new_w, new_h), Image.Resampling.BILINEAR),
+        Image.fromarray(rgb, mode="RGB").resize((new_w, new_h), resample),
         dtype=np.uint8,
     )
     new_geo = GeoTransform(

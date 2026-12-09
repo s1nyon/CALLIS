@@ -215,6 +215,160 @@ class ScanInsertionTests(unittest.TestCase):
         self.assertLess(min(timings), 2.0)
 
 
+class SpatialTileIndexTests(unittest.TestCase):
+    """The 8 m tile index must reproduce a brute-force full-map radius scan."""
+
+    @staticmethod
+    def _brute_force(engine, cam_xyz, radius_m):
+        n = engine.voxel_count
+        if n == 0:
+            return np.empty(0, dtype=np.int64)
+        delta = engine.xyz - np.asarray(cam_xyz, dtype=np.float64).reshape(3)
+        squared_distance = np.einsum("ij,ij->i", delta, delta)
+        return np.flatnonzero(squared_distance <= float(radius_m) ** 2)
+
+    def _assert_query_matches(self, engine, queries):
+        for cam_xyz, radius_m in queries:
+            with self.subTest(cam=np.round(cam_xyz, 3).tolist(),
+                              radius=radius_m):
+                expected = self._brute_force(engine, cam_xyz, radius_m)
+                actual = engine._spatial_query_candidates(cam_xyz, radius_m)
+                self.assertEqual(actual.dtype, np.int64)
+                unique_actual = np.unique(actual)
+                self.assertEqual(len(actual), len(unique_actual))
+                np.testing.assert_array_equal(unique_actual, expected)
+
+    def test_parser_exposes_pose_and_viz_pacing_with_backward_defaults(self):
+        args = live.build_parser().parse_args([])
+        self.assertAlmostEqual(args.pose_rate_hz, 20.0)
+        self.assertAlmostEqual(args.viz_publish_interval_s, 0.0)
+        args = live.build_parser().parse_args([
+            "--pose-rate-hz", "40.0",
+            "--viz-publish-interval-s", "0.5",
+        ])
+        self.assertAlmostEqual(args.pose_rate_hz, 40.0)
+        self.assertAlmostEqual(args.viz_publish_interval_s, 0.5)
+
+    def test_query_matches_brute_force_after_incremental_add_scan(self):
+        for voxel_m in (0.10, 0.05):
+            with self.subTest(voxel_m=voxel_m):
+                engine = make_engine(voxel_m=voxel_m)
+                self.assertEqual(engine._spatial_tile_m, 8.0)
+                random = np.random.default_rng(20240517)
+                # Six overlapping scans straddling the negative/positive axes.
+                for step in range(6):
+                    origin = np.asarray([step * 11.0 - 28.0,
+                                         (step % 3) * 9.0 - 9.0,
+                                         1.5])
+                    engine.add_scan(origin + random.uniform(-7.0, 7.0, (600, 3)))
+                self.assertGreater(engine.voxel_count, 500)
+                self._assert_query_matches(engine, [
+                    (np.zeros(3), 30.0),
+                    (np.asarray([-14.0, -7.0, 1.0]), 6.5),
+                    (np.asarray([12.0, 8.0, 2.0]), 11.0),
+                    (np.asarray([-0.5, 0.5, 0.0]), 2.25),
+                    (np.asarray([100.0, -100.0, 0.0]), 9.0),
+                ])
+
+    def test_query_matches_brute_force_after_replace_map_from_arrays(self):
+        source = make_engine(voxel_m=0.08)
+        random = np.random.default_rng(99)
+        for _ in range(4):
+            source.add_scan(random.uniform(-25.0, 25.0, (700, 3)))
+        target = make_engine(voxel_m=0.08)
+        # Seed stale buckets that the reassembly swap must discard.
+        target.add_scan(random.uniform([40.0, 40.0, 0.0],
+                                       [60.0, 60.0, 5.0], (400, 3)))
+        gen_before = target._tile_stream.generation
+        target.replace_map_from_arrays(
+            source.xyz,
+            source.voxel_keys(),
+            source.point_counts,
+            source.class_scores,
+            source.class_votes,
+            source.observations,
+            source.labels,
+            source.confidence,
+            source.colors,
+        )
+        self.assertEqual(target.voxel_count, source.voxel_count)
+        # Periodic GNSS submap reassembly must refresh tiles in-place without
+        # bumping generation (which would wipe historical tiles in RViz).
+        self.assertEqual(target._tile_stream.generation, gen_before)
+        self.assertGreater(target._tile_stream.stats()["pending_refresh"], 0)
+        self.assertGreater(target._tile_stream.stats()["pending_deleted"], 0)
+        self._assert_query_matches(target, [
+            (np.zeros(3), 30.0),
+            (np.asarray([-25.0, 10.0, 0.0]), 5.0),
+            (np.asarray([30.0, -30.0, 0.0]), 9.0),
+        ])
+
+        empty_xyz = np.empty((0, 3), dtype=np.float64)
+        empty_keys = np.empty((0, 3), dtype=np.int64)
+        target.replace_map_from_arrays(
+            empty_xyz,
+            empty_keys,
+            np.empty(0, dtype=np.uint32),
+            np.empty((0, target.num_classes), dtype=np.float32),
+            np.empty((0, target.num_classes), dtype=np.uint16),
+            np.empty(0, dtype=np.uint32),
+            np.empty(0, dtype=np.uint8),
+            np.empty(0, dtype=np.float32),
+            np.empty((0, 3), dtype=np.uint8),
+        )
+        self.assertEqual(target._spatial_buckets, {})
+        empty_query = target._spatial_query_candidates([0.0, 0.0, 0.0], 10.0)
+        self.assertEqual(empty_query.shape, (0,))
+        self.assertEqual(empty_query.dtype, np.int64)
+
+    def test_query_is_exact_and_fast_across_negative_positive_and_empty_regions(self):
+        engine = make_engine(voxel_m=0.10)
+        starting_empty = engine._spatial_query_candidates(
+            [0.0, 0.0, 0.0], 12.0)
+        self.assertEqual(starting_empty.shape, (0,))
+        self.assertEqual(starting_empty.dtype, np.int64)
+
+        # 400 x 400 sparse ground grid = 160k voxels spanning +/-120 m.
+        axis = np.arange(-120.0, 120.0, 0.6)
+        grid_x, grid_y = np.meshgrid(axis, axis, indexing="ij")
+        points = np.column_stack((
+            grid_x.ravel(),
+            grid_y.ravel(),
+            np.full(grid_x.size, 0.55),
+        ))
+        engine.add_scan(points)
+        self.assertGreater(engine.voxel_count, 150000)
+
+        queries = [
+            (np.asarray([-77.0, 63.0, 0.55]), 8.0),    # negative X, positive Y
+            (np.asarray([88.0, -91.0, 0.55]), 8.0),    # positive X, negative Y
+            (np.asarray([0.0, 0.0, 0.55]), 8.0),       # origin tile boundary
+            (np.asarray([500.0, -500.0, 0.55]), 8.0),  # outside the map -> empty
+        ]
+        self._assert_query_matches(engine, queries)
+        outside = engine._spatial_query_candidates([500.0, -500.0, 0.55], 8.0)
+        self.assertEqual(outside.shape, (0,))
+
+        camera = np.asarray([0.0, 0.0, 0.55])
+        radius = 8.0
+        full_timings = []
+        spatial_timings = []
+        map_xyz = engine.xyz
+        for _ in range(10):
+            started = time.perf_counter()
+            delta = map_xyz - camera
+            np.flatnonzero(np.einsum("ij,ij->i", delta, delta) <= radius ** 2)
+            full_timings.append((time.perf_counter() - started) * 1000.0)
+            started = time.perf_counter()
+            engine._spatial_query_candidates(camera, radius)
+            spatial_timings.append((time.perf_counter() - started) * 1000.0)
+        print("\n160k-voxel radius query: spatial median=%.3f ms "
+              "full-scan median=%.3f ms"
+              % (float(np.median(spatial_timings)),
+                 float(np.median(full_timings))))
+        self.assertLess(float(np.median(spatial_timings)), 50.0)
+
+
 class OdomInterpolationTests(unittest.TestCase):
     def test_exact_slerp_and_linear_position(self):
         engine = make_engine(max_gap_ms=2000.0)
@@ -397,6 +551,192 @@ class RosAdapterTests(unittest.TestCase):
             np.asarray([[1, 2], [4, 5]], dtype=np.uint8))
 
 
+class UgvBandExportTests(unittest.TestCase):
+    def test_z_band_filter_keeps_inclusive_finite_points(self):
+        xyz = np.asarray([
+            [0.0, 0.0, -1.21],
+            [1.0, 0.0, -1.20],
+            [2.0, 0.0, 0.0],
+            [3.0, 0.0, 2.30],
+            [4.0, 0.0, 2.31],
+            [np.nan, 0.0, 0.0],
+            [0.0, np.inf, 0.0],
+        ], dtype=np.float64)
+        labels = np.asarray([1, 2, 3, 7, 8, 1, 2], dtype=np.uint8)
+        out_xyz, out_labels = live.extract_ugv_band_points(xyz, labels)
+        self.assertEqual(out_xyz.dtype, np.float32)
+        self.assertEqual(out_labels.dtype, np.uint8)
+        self.assertEqual(out_xyz.shape, (3, 3))
+        np.testing.assert_allclose(out_xyz[:, 2], [-1.2, 0.0, 2.3], atol=1e-6)
+        np.testing.assert_array_equal(out_labels, [2, 3, 7])
+
+    def test_0p10_voxel_dedup_keeps_lethal_over_road_and_unknown(self):
+        # Three returns share one 0.10 m cube: road, unknown, building.
+        xyz = np.asarray([
+            [1.00, 1.00, 0.50],  # road, observed first
+            [1.02, 1.02, 0.52],  # unknown
+            [1.04, 1.04, 0.54],  # building, observed last
+            [1.20, 1.20, 0.50],  # separate cube: vehicle
+        ], dtype=np.float64)
+        labels = np.asarray([1, 0, 2, 7], dtype=np.uint8)
+        out_xyz, out_labels = live.extract_ugv_band_points(xyz, labels)
+        self.assertEqual(len(out_xyz), 2)
+        np.testing.assert_array_equal(np.sort(out_labels), [2, 7])
+        np.testing.assert_allclose(
+            out_xyz[out_labels == 2][0], [1.04, 1.04, 0.54], atol=1e-6)
+        np.testing.assert_allclose(
+            out_xyz[out_labels == 7][0], [1.20, 1.20, 0.50], atol=1e-6)
+
+    def test_ground_outranks_unknown_and_lethal_outranks_ground(self):
+        points = np.asarray([[2.0, 2.0, 0.1], [2.01, 2.01, 0.1]],
+                            dtype=np.float64)
+        _, labels = live.extract_ugv_band_points(
+            points, np.asarray([0, 1], dtype=np.uint8))
+        np.testing.assert_array_equal(labels, [1])
+        _, labels = live.extract_ugv_band_points(
+            points, np.asarray([1, 3], dtype=np.uint8))
+        np.testing.assert_array_equal(labels, [3])
+
+    def test_zero_voxel_disables_dedup(self):
+        xyz = np.asarray([[3.0, 3.0, 0.2], [3.01, 3.01, 0.21],
+                          [3.02, 3.02, 0.22]], dtype=np.float64)
+        labels = np.asarray([1, 0, 7], dtype=np.uint8)
+        out_xyz, out_labels = live.extract_ugv_band_points(
+            xyz, labels, voxel_m=0.0)
+        self.assertEqual(len(out_xyz), 3)
+        np.testing.assert_array_equal(out_labels, labels)
+
+    def test_empty_input_and_bad_shapes(self):
+        out_xyz, out_labels = live.extract_ugv_band_points(
+            np.empty((0, 3)), np.empty(0, dtype=np.uint8))
+        self.assertEqual(out_xyz.shape, (0, 3))
+        self.assertEqual(out_labels.shape, (0,))
+        self.assertEqual(out_xyz.dtype, np.float32)
+        self.assertEqual(out_labels.dtype, np.uint8)
+        with self.assertRaises(ValueError):
+            live.extract_ugv_band_points(np.zeros((3, 3)),
+                                         np.zeros(2, dtype=np.uint8))
+        with self.assertRaises(ValueError):
+            live.extract_ugv_band_points(np.zeros((3, 3)),
+                                         np.zeros(3, dtype=np.uint8),
+                                         z_min=1.0, z_max=-1.0)
+
+    def test_opt_in_parser_defaults_are_disabled(self):
+        args = live.build_parser().parse_args([])
+        self.assertEqual(args.ugv_band_topic, "")
+        self.assertEqual(args.viz_topic, "")
+        self.assertEqual(args.viz_max_points, 0)
+        self.assertAlmostEqual(args.ugv_band_z_min, -1.2)
+        self.assertAlmostEqual(args.ugv_band_z_max, 2.3)
+        self.assertAlmostEqual(args.ugv_band_voxel_m, 0.10)
+        args = live.build_parser().parse_args([
+            "--ugv-band-topic", "/callis/live/semantic_map_ugv",
+            "--viz-topic", "/callis/live/semantic_map_viz",
+            "--viz-max-points", "50000",
+        ])
+        self.assertEqual(args.ugv_band_topic, "/callis/live/semantic_map_ugv")
+        self.assertEqual(args.viz_topic, "/callis/live/semantic_map_viz")
+        self.assertEqual(args.viz_max_points, 50000)
+        self.assertEqual(args.viz_style, "solid")
+        holo_args = live.build_parser().parse_args([
+            "--viz-topic", "/callis/live/semantic_map_viz",
+            "--viz-style", "holo_semantic",
+            "--viz-z-min", "-1.0",
+            "--viz-z-max", "15.0",
+            "--viz-bead-spacing-m", "5.0",
+        ])
+        self.assertEqual(holo_args.viz_style, "holo_semantic")
+        self.assertAlmostEqual(holo_args.viz_z_min, -1.0)
+        self.assertAlmostEqual(holo_args.viz_z_max, 15.0)
+        self.assertAlmostEqual(holo_args.viz_bead_spacing_m, 5.0)
+        self.assertFalse(holo_args.viz_tiled)
+        tiled_args = live.build_parser().parse_args([
+            "--viz-topic", "/callis/live/semantic_map_viz",
+            "--viz-tiled",
+            "--viz-tile-rate-hz", "5.0",
+            "--viz-tiles-per-tick", "20",
+        ])
+        self.assertTrue(tiled_args.viz_tiled)
+        self.assertAlmostEqual(tiled_args.viz_tile_rate_hz, 5.0)
+        self.assertEqual(tiled_args.viz_tiles_per_tick, 20)
+
+
+class VizDecimationTests(unittest.TestCase):
+    @staticmethod
+    def _cloud(count):
+        xyz = np.arange(count * 3, dtype=np.float32).reshape(count, 3)
+        colors = (np.arange(count * 3) % 256).astype(np.uint8).reshape(count, 3)
+        return xyz, colors
+
+    def test_disabled_or_small_cloud_is_returned_unchanged(self):
+        xyz, colors = self._cloud(10)
+        for limit in (0, -7, 10, 99):
+            out_xyz, out_colors = live.decimate_viz_cloud(xyz, colors, limit)
+            self.assertIs(out_xyz, xyz)
+            self.assertIs(out_colors, colors)
+
+    def test_large_cloud_uses_deterministic_even_stride(self):
+        xyz, colors = self._cloud(1000)
+        expected = np.linspace(0, len(xyz) - 1, 137, dtype=np.int64)
+        out_xyz, out_colors = live.decimate_viz_cloud(xyz, colors, 137)
+        self.assertEqual(len(out_xyz), 137)
+        np.testing.assert_array_equal(out_xyz, xyz[expected])
+        np.testing.assert_array_equal(out_colors, colors[expected])
+        again_xyz, again_colors = live.decimate_viz_cloud(xyz, colors, 137)
+        np.testing.assert_array_equal(again_xyz, out_xyz)
+        np.testing.assert_array_equal(again_colors, out_colors)
+
+    def test_single_point_limit_keeps_first_row(self):
+        xyz, colors = self._cloud(50)
+        out_xyz, out_colors = live.decimate_viz_cloud(xyz, colors, 1)
+        np.testing.assert_array_equal(out_xyz, xyz[:1])
+        np.testing.assert_array_equal(out_colors, colors[:1])
+
+    def test_shape_mismatch_raises(self):
+        with self.assertRaises(ValueError):
+            live.decimate_viz_cloud(np.zeros((4, 3)), np.zeros((3, 3)), 2)
+
+    def test_decimate_with_labels_preserves_alignment(self):
+        xyz, colors = self._cloud(400)
+        labels = (np.arange(400) % 9).astype(np.uint8)
+        expected = np.linspace(0, 399, 64, dtype=np.int64)
+        out_xyz, out_colors, out_labels = live.decimate_viz_cloud_with_labels(
+            xyz, colors, labels, 64
+        )
+        np.testing.assert_array_equal(out_xyz, xyz[expected])
+        np.testing.assert_array_equal(out_colors, colors[expected])
+        np.testing.assert_array_equal(out_labels, labels[expected])
+        with self.assertRaises(ValueError):
+            live.decimate_viz_cloud_with_labels(xyz, colors, labels[:10], 64)
+
+    def test_engine_dirty_tile_tracking_snapshot_and_generation_reset(self):
+        engine = make_engine(voxel_m=0.10)
+        pts = np.array([
+            [1.0, 1.0, 0.5],     # tile (0, 0)
+            [1.2, 1.0, 0.5],     # tile (0, 0)
+            [17.0, -3.0, 2.0],   # tile (2, -1)
+        ], dtype=np.float64)
+        engine.add_scan(pts)
+        gen1, dirty1, deleted1 = engine.pop_dirty_tile_batch(
+            max_tiles=10, priority_xy=(1.0, 1.0))
+        self.assertEqual(gen1, 1)
+        self.assertEqual(deleted1, [])
+        self.assertEqual(dirty1, [(0, 0), (2, -1)])
+        txyz, tcol, tlbl = engine.snapshot_tile_arrays((0, 0))
+        self.assertEqual(len(txyz), 2)
+        self.assertEqual(len(tcol), 2)
+        self.assertEqual(len(tlbl), 2)
+        # No more dirty tiles until mutation or resync
+        _, dirty_empty, _ = engine.pop_dirty_tile_batch(max_tiles=10)
+        self.assertEqual(dirty_empty, [])
+        # Full resync bumps generation and queues every active tile
+        gen2 = engine.request_tile_resync()
+        self.assertEqual(gen2, 2)
+        g_pop, dirty2, _ = engine.pop_dirty_tile_batch(max_tiles=10)
+        self.assertEqual(g_pop, 2)
+        self.assertEqual(set(dirty2), {(0, 0), (2, -1)})
+
+
 class ExportTests(unittest.TestCase):
     def test_rgb8_float32_packing_and_palette_colors(self):
         engine = make_engine()
@@ -437,6 +777,25 @@ class ExportTests(unittest.TestCase):
             self.assertEqual(loaded["labels"].tolist(), [1])
             self.assertEqual(loaded["class_ids"].tolist(),
                              [1, 2, 3, 6, 5, 7, 8])
+
+    def test_labeled_snapshot_matches_legacy_arrays_at_full_resolution(self):
+        engine = make_engine()
+        engine.add_odom(0, [0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0])
+        engine.add_scan(np.asarray([
+            [0.0, 0.0, 5.0],
+            [1.0, 0.0, 5.0],
+        ]))
+        engine.fuse_semantic_frame(0, *semantic_frame(1, 255), K_100)
+
+        xyz, colors = engine.snapshot_publish_arrays()
+        labeled_xyz, labeled_colors, labels = (
+            engine.snapshot_publish_arrays_with_labels())
+        np.testing.assert_array_equal(labeled_xyz, xyz)
+        np.testing.assert_array_equal(labeled_colors, colors)
+        self.assertEqual(labels.dtype, np.uint8)
+        self.assertEqual(len(labels), engine.voxel_count)
+        order = np.argsort(labeled_xyz[:, 0])
+        self.assertEqual(labels[order].tolist(), [1, 0])
 
 
 class LatencyBenchmarkTests(unittest.TestCase):
@@ -617,6 +976,25 @@ class PrecisionAndSyncTests(unittest.TestCase):
             raw_lio, 300_000_000, [0.9, 10.0, 0.0], ident_q
         )
         self.assertIsNone(stale)
+
+    def test_filter_dynamic_agent_points_masks_chassis_keeps_road_and_distant(self):
+        agent_xyz = np.array([10.0, 20.0, 0.0], dtype=np.float64)
+        pts = np.array(
+            [
+                [10.0, 20.0, 0.00],   # Road directly under agent -> KEEP
+                [10.2, 20.1, 0.08],   # Low curb/road (<0.12m) -> KEEP
+                [10.0, 20.0, 0.35],   # Husky wheel/chassis -> MASK
+                [10.6, 20.4, 0.85],   # Husky top deck/radar -> MASK
+                [10.0, 20.0, 2.20],   # Overhanging pole/branch (>1.60m) -> KEEP
+                [12.0, 20.0, 0.50],   # Outside radius_m=1.15 -> KEEP
+            ],
+            dtype=np.float64,
+        )
+        keep = live.filter_dynamic_agent_points(
+            pts, agent_xyz, radius_m=1.15, z_min_offset_m=0.12, z_max_offset_m=1.60
+        )
+        self.assertEqual(int((~keep).sum()), 2)
+        np.testing.assert_array_equal(keep, [True, True, False, False, True, True])
 
 
 if __name__ == "__main__":

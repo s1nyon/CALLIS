@@ -7,6 +7,7 @@ catkin_package()
 install(PROGRAMS
   scripts/live_nadir_road.py
   scripts/live_semantic_segmentation.py
+  scripts/live_ugv_segformer.py
   scripts/build_semantic_ground_truth.py
   scripts/correct_visible_ocean_labels.py
   scripts/prepare_semantic_dataset.py

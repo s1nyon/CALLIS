@@ -4,8 +4,8 @@ Panels:
     Name: Displays
     Property Tree Widget:
       Expanded:
-        - /Live 3D Semantic Map1
-        - /Husky RobotModel1
+        - /Live 3D Semantic Map (Holo)1
+        - /UAV & UGV 3D Models1
         - /UGV Local Costmap1
         - /TEB Local Trajectory1
         - /UGV Trajectory1
@@ -22,10 +22,10 @@ Panels:
 Visualization Manager:
   Class: ""
   Displays:
-    - Alpha: 0.35
+    - Alpha: 0.14
       Cell Size: 5
       Class: rviz/Grid
-      Color: 82; 93; 104
+      Color: 24; 56; 92
       Enabled: true
       Line Style:
         Line Width: 0.02
@@ -37,55 +37,118 @@ Visualization Manager:
         Y: 0
         Z: 0
       Plane: XY
-      Plane Cell Count: 30
+      Plane Cell Count: 40
       Reference Frame: <Fixed Frame>
       Value: true
-    - Alpha: 1
-      Class: rviz/PointCloud2
-      Color: 152; 162; 173
-      Color Transformer: RGB8
-      Decay Time: 0
+    - Chroma Boost: 1.28
+      Class: callis_rviz_plugins/HoloPointCloud2
+      Color Mode: RGB8
+      Depth Check: true
       Enabled: true
-      Name: Live 3D Semantic Map
-      Position Transformer: XYZ
-      Queue Size: 1
-      Selectable: false
-      Size (Pixels): 3
-      Size (m): 0.055
-      Style: Flat Squares
-      Topic: /callis/live/semantic_map
+      Energy Gain: 0.055
+      Flat Color: 0; 245; 255
+      Gaussian Sigma: 0.42
+      Min Pixel Size: 1.3
+      Name: Live 3D Semantic Map (Holo)
+      Queue Size: 64
+      Splat Radius (m): 0.075
+      Topic: /callis/live/semantic_map_viz
       Unreliable: false
-      Use Fixed Frame: true
       Value: true
-    - Alpha: 0.85
-      Class: rviz/PointCloud2
-      Color: 120; 245; 255
-      Color Transformer: FlatColor
-      Decay Time: 0.3
-      Enabled: true
-      Name: Live UAV LiDAR Scan
-      Position Transformer: XYZ
+      Z Max (m): 14
+      Z Min (m): -0.5
+    - Chroma Boost: 1.28
+      Class: callis_rviz_plugins/HoloPointCloud2
+      Color Mode: Holo Elevation
+      Depth Check: true
+      Enabled: false
+      Energy Gain: 0.05
+      Flat Color: 0; 245; 255
+      Gaussian Sigma: 0.42
+      Min Pixel Size: 1.3
+      Name: Live 3D Elevation (Holo Z)
+      Queue Size: 64
+      Splat Radius (m): 0.075
+      Topic: /callis/live/semantic_map_viz
+      Unreliable: false
+      Value: false
+      Z Max (m): 14
+      Z Min (m): -0.5
+    - Chroma Boost: 1.25
+      Class: callis_rviz_plugins/HoloPointCloud2
+      Color Mode: RGB8
+      Depth Check: true
+      Enabled: false
+      Energy Gain: 0.065
+      Flat Color: 0; 245; 255
+      Gaussian Sigma: 0.42
+      Min Pixel Size: 1.3
+      Name: Coop Source Map (UAV/UGV/Both)
       Queue Size: 2
-      Selectable: false
-      Size (Pixels): 2
-      Size (m): 0.03
-      Style: Points
+      Splat Radius (m): 0.08
+      Topic: /callis/live/semantic_map_source_viz
+      Unreliable: false
+      Value: false
+      Z Max (m): 14
+      Z Min (m): -0.5
+    - Chroma Boost: 1.25
+      Class: callis_rviz_plugins/HoloPointCloud2
+      Color Mode: Flat Color
+      Depth Check: true
+      Enabled: false
+      Energy Gain: 0.32
+      Flat Color: 255; 170; 45
+      Gaussian Sigma: 0.42
+      Min Pixel Size: 1.4
+      Name: UGV Registered Scan
+      Queue Size: 2
+      Splat Radius (m): 0.09
+      Topic: /callis/ugv/registered_cloud
+      Unreliable: false
+      Value: false
+      Z Max (m): 14
+      Z Min (m): -0.5
+    - Class: rviz/Image
+      Enabled: false
+      Image Topic: /ugv/semantic_segmentation/overlay
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: UGV SegFormer Overlay
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: raw
+      Unreliable: false
+      Value: false
+    - Chroma Boost: 1.25
+      Class: callis_rviz_plugins/HoloPointCloud2
+      Color Mode: Flat Color
+      Depth Check: true
+      Enabled: true
+      Energy Gain: 0.28
+      Flat Color: 0; 245; 255
+      Gaussian Sigma: 0.42
+      Min Pixel Size: 1.2
+      Name: Live UAV LiDAR Scan
+      Queue Size: 2
+      Splat Radius (m): 0.08
       Topic: /cloud_registered
       Unreliable: false
-      Use Fixed Frame: true
       Value: true
-    - Alpha: 1
-      Collision Enabled: false
+      Z Max (m): 14
+      Z Min (m): -0.5
+    - Class: rviz/MarkerArray
       Enabled: true
-      Name: Husky RobotModel
-      Robot Description: robot_description
-      TF Prefix: ""
-      Update Interval: 0
+      Marker Topic: /callis/rviz/robot_models
+      Name: UAV & UGV 3D Models
+      Namespaces:
+        uav_model: true
+        ugv_model: true
+      Queue Size: 4
       Value: true
-      Visual Enabled: true
-    - Alpha: 1
+    - Alpha: 0.95
       Class: rviz/PointCloud2
-      Color: 255; 55; 75
+      Color: 255; 60; 90
       Color Transformer: FlatColor
       Decay Time: 0.2
       Enabled: true
@@ -100,7 +163,7 @@ Visualization Manager:
       Unreliable: false
       Use Fixed Frame: true
       Value: true
-    - Alpha: 0.55
+    - Alpha: 0.28
       Class: rviz/Map
       Color Scheme: costmap
       Draw Behind: true
@@ -110,7 +173,7 @@ Visualization Manager:
       Unreliable: false
       Use Timestamp: false
       Value: true
-    - Alpha: 0.28
+    - Alpha: 0.22
       Class: rviz/Map
       Color Scheme: costmap
       Draw Behind: true
@@ -122,51 +185,51 @@ Visualization Manager:
       Value: false
     - Alpha: 1
       Class: rviz/Polygon
-      Color: 255; 235; 45
+      Color: 255; 235; 65
       Enabled: true
       Name: TEB Footprint
       Topic: /move_base/local_costmap/footprint
       Unreliable: false
       Value: true
-    - Alpha: 1
+    - Alpha: 0.95
       Buffer Length: 1
       Class: rviz/Path
-      Color: 255; 230; 30
+      Color: 255; 235; 65
       Enabled: true
       Head Length: 0.25
       Head Radius: 0.10
       Line Style: Billboards
-      Line Width: 0.20
+      Line Width: 0.16
       Name: TEB Local Trajectory
       Shaft Length: 0.25
       Shaft Radius: 0.05
       Topic: /move_base/TebLocalPlannerROS/local_plan
       Unreliable: false
       Value: true
-    - Alpha: 1
+    - Alpha: 0.9
       Buffer Length: 1
       Class: rviz/Path
-      Color: 40; 235; 120
+      Color: 50; 245; 145
       Enabled: true
       Head Length: 0.25
       Head Radius: 0.10
       Line Style: Billboards
-      Line Width: 0.22
+      Line Width: 0.18
       Name: UGV Global Plan
       Shaft Length: 0.25
       Shaft Radius: 0.05
       Topic: /move_base/GlobalPlanner/plan
       Unreliable: false
       Value: true
-    - Alpha: 1
+    - Alpha: 0.95
       Buffer Length: 1
       Class: rviz/Path
-      Color: 255; 155; 25
+      Color: 255; 170; 40
       Enabled: true
       Head Length: 0.25
       Head Radius: 0.10
       Line Style: Billboards
-      Line Width: 0.28
+      Line Width: 0.22
       Name: UGV Trajectory
       Shaft Length: 0.25
       Shaft Radius: 0.06
@@ -177,8 +240,8 @@ Visualization Manager:
       Axes Length: 1.2
       Axes Radius: 0.12
       Class: rviz/Pose
-      Color: 255; 155; 25
-      Enabled: true
+      Color: 255; 170; 40
+      Enabled: false
       Head Length: 0.55
       Head Radius: 0.32
       Name: Current UGV Pose
@@ -187,43 +250,74 @@ Visualization Manager:
       Shape: Arrow
       Topic: /callis/ugv/pose
       Unreliable: false
-      Value: true
-    - Alpha: 1
+      Value: false
+    - Alpha: 0.92
       Buffer Length: 1
       Class: rviz/Path
-      Color: 50; 200; 255
+      Color: 165; 242; 255
       Enabled: true
       Head Length: 0.25
       Head Radius: 0.12
       Line Style: Billboards
-      Line Width: 0.22
+      Line Width: 0.16
       Name: FAST-LIO Flight Path
       Shaft Length: 0.25
       Shaft Radius: 0.06
       Topic: /callis/live/trajectory
       Unreliable: false
       Value: true
-    - Alpha: 1
-      Axes Length: 1.5
-      Axes Radius: 0.12
-      Class: rviz/Pose
-      Color: 255; 70; 70
+    - Class: rviz/MarkerArray
       Enabled: true
-      Head Length: 0.3
-      Head Radius: 0.1
+      Marker Topic: /callis/live/trajectory_beads
+      Name: Holo Trajectory Beads
+      Namespaces:
+        holo_beads_core: true
+        holo_beads_halo: true
+      Queue Size: 2
+      Value: true
+    - Alpha: 1
+      Axes Length: 2.2
+      Axes Radius: 0.16
+      Class: rviz/Pose
+      Color: 0; 220; 255
+      Enabled: false
+      Head Length: 0.55
+      Head Radius: 0.30
       Name: Current UAV Pose
-      Shaft Length: 1.5
-      Shaft Radius: 0.08
-      Shape: Axes
+      Shaft Length: 1.6
+      Shaft Radius: 0.14
+      Shape: Arrow
       Topic: /callis/live/uav_pose
       Unreliable: false
-      Value: true
+      Value: false
     - Class: rviz/MarkerArray
       Enabled: true
       Marker Topic: /callis/scout/corridor_markers
       Name: Air-Ground Scout Beacons
       Namespaces: {}
       Queue Size: 10
+      Value: true
+    - Alpha: 0.85
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 32; 235; 175
+      Enabled: true
+      Head Length: 0.35
+      Head Radius: 0.14
+      Line Style: Billboards
+      Line Width: 0.20
+      Name: SAM-Road UAV Global Route
+      Shaft Length: 0.3
+      Shaft Radius: 0.07
+      Topic: /callis/sam_road/uav_global_route
+      Unreliable: false
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /callis/sam_road/road_graph_markers
+      Name: SAM-Road Satellite Network
+      Namespaces: {}
+      Queue Size: 5
       Value: true
     - Class: rviz/Image
       Enabled: true
@@ -239,7 +333,7 @@ Visualization Manager:
       Value: true
   Enabled: true
   Global Options:
-    Background Color: 38; 43; 48
+    Background Color: 0; 0; 0
     Default Light: true
     Fixed Frame: callis_map
     Frame Rate: 30

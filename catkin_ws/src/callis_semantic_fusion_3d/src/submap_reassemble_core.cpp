@@ -1075,14 +1075,20 @@ std::unique_ptr<Result> reassemble(
     hp_score = working.score;
     hp_vote = working.vote;
     hp_obs.resize(working.n, 0);
+    double global_p = 0.0;
     const std::vector<double> ground = estimate_local_ground_z(
-        working, cfg.height_prior_cell_m, 5.0, 20, nullptr);
+        working, cfg.height_prior_cell_m, 5.0, 20, &global_p);
+    // Guard against stray underground keyframe ghost sheets pulling a coarse
+    // tile's 5th-percentile ground down several metres and misclassifying flat
+    // road surfaces as elevated buildings.
+    const double ground_lower_cap = global_p - 1.25;
     const std::size_t n_voxels = working.n;
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static) reduction(+ : height_prior_suppressed)
 #endif
     for (std::size_t i = 0; i < n_voxels; ++i) {
-      const double h_ag = working.xyz[i * 3 + 2] - ground[i];
+      const double eff_ground = std::max(ground[i], ground_lower_cap);
+      const double h_ag = working.xyz[i * 3 + 2] - eff_ground;
       const bool suppress_ground = h_ag > cfg.ground_max_h_m;
       const bool suppress_vehicle = h_ag > cfg.vehicle_max_h_m;
       if (suppress_ground || suppress_vehicle) {

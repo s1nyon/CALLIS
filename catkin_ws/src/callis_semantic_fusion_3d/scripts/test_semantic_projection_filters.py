@@ -521,6 +521,47 @@ class TestCleanGeometryAndSemanticSmoothing(unittest.TestCase):
         self.assertTrue(np.all(keep2[:400]))
         self.assertFalse(np.any(keep2[400:]))
 
+    def test_height_prior_clamps_underground_ghost_tile_to_global_floor(self):
+        # Regression test for P0: a localized underground ghost sheet (z=-3.24 m,
+        # <2.5% of map, >10% of one 16m tile) must NOT drag that tile's local
+        # ground down and flip flat z=-0.20 m Road voxels into Building.
+        rng = np.random.default_rng(42)
+        bg_road = np.column_stack([
+            rng.uniform(-40.0, 40.0, 900),
+            rng.uniform(-40.0, 20.0, 900),
+            np.full(900, -0.20),
+        ])
+        tile_road = np.column_stack([
+            rng.uniform(0.0, 12.0, 100),
+            rng.uniform(36.0, 44.0, 100),
+            np.full(100, -0.20),
+        ])
+        tile_ghost = np.column_stack([
+            rng.uniform(2.0, 10.0, 25),
+            rng.uniform(38.0, 42.0, 25),
+            np.full(25, -3.24),
+        ])
+        xyz = np.vstack([bg_road, tile_road, tile_ghost])
+        n = len(xyz)
+        class_ids = np.arange(9, dtype=np.int32)
+        votes = np.zeros((n, 9), dtype=np.uint32)
+        scores = np.zeros((n, 9), dtype=np.float32)
+        votes[:, 1] = 10  # Road
+        scores[:, 1] = 9.0
+
+        filtered_votes, _, _, suppressed = apply_height_prior_to_votes(
+            xyz,
+            votes,
+            scores,
+            class_ids,
+            ground_max_h_m=1.8,
+            cell_m=16.0,
+        )
+        # Road votes on the affected tile (indices 900..999) must stay intact (no Building flip)
+        self.assertTrue(np.all(filtered_votes[900:1000, 1] == 10))
+        self.assertEqual(int(filtered_votes[900:1000, 2].sum()), 0)
+        self.assertEqual(int(suppressed), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

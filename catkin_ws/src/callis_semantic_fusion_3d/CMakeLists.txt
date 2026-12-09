@@ -79,8 +79,11 @@ install(PROGRAMS
 # Shared pure-NumPy helper modules imported by the scripts above.
 install(FILES
   scripts/cpp_low_alt_submap.py
+  scripts/holo_tile_streamer.py
+  scripts/holo_viz_palette.py
   scripts/keyframe_submap_store.py
   scripts/semantic_fusion_utils.py
   scripts/semantic_projection_filters.py
+  scripts/ugv_coop_layer.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )

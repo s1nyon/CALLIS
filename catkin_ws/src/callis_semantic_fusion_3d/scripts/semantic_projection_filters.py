@@ -480,6 +480,8 @@ def apply_height_prior_to_votes(
         return filtered_votes, filtered_scores, observations, 0
 
     ground_z = estimate_local_ground_z(xyz_arr, cell_m=cell_m)
+    global_p = float(np.percentile(xyz_arr[:, 2], 5.0))
+    ground_z = np.maximum(ground_z, global_p - 1.25)
     h_ag = xyz_arr[:, 2] - ground_z
 
     is_ground_col = np.isin(classes, np.asarray(ground_class_ids))

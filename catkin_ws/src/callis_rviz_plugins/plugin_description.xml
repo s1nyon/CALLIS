@@ -1,0 +1,10 @@
+<library path="lib/libcallis_rviz_plugins">
+  <class name="callis_rviz_plugins/HoloPointCloud2"
+         type="callis_rviz_plugins::HoloPointCloudDisplay"
+         base_class_type="rviz::Display">
+    <description>
+      Real-time GPU additive Gaussian splatting holographic PointCloud2 display (EPIC/FUEL X-ray glow style on pure black).
+    </description>
+    <message_type>sensor_msgs/PointCloud2</message_type>
+  </class>
+</library>

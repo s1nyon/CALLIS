@@ -1,0 +1,19 @@
+material callis/HoloGaussianSplat
+{
+  technique
+  {
+    pass
+    {
+      lighting off
+      depth_check on
+      depth_write off
+      scene_blend add
+      cull_hardware none
+      cull_software none
+
+      vertex_program_ref callis/glsl150/holo_splat.vert {}
+      geometry_program_ref callis/glsl150/holo_splat.geom {}
+      fragment_program_ref callis/glsl120/holo_splat.frag {}
+    }
+  }
+}

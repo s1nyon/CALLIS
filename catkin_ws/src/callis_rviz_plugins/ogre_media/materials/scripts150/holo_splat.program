@@ -1,0 +1,32 @@
+vertex_program callis/glsl150/holo_splat.vert glsl
+{
+  source holo_splat.vert
+}
+
+geometry_program callis/glsl150/holo_splat.geom glsl
+{
+  source holo_splat.geom
+  input_operation_type points
+  output_operation_type triangle_strip
+  max_output_vertices 4
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto inverse_worldview_matrix inverse_worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto viewport_size viewport_size
+    param_named splat_radius float 0.075
+    param_named min_pixel_radius float 1.3
+  }
+}
+
+fragment_program callis/glsl120/holo_splat.frag glsl
+{
+  source holo_splat.frag
+  default_params
+  {
+    param_named energy_gain float 0.055
+    param_named gaussian_sigma float 0.42
+    param_named chroma_boost float 1.28
+  }
+}
