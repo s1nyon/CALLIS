@@ -12,8 +12,10 @@ catkin_install_python(PROGRAMS
   scripts/align_ugv_odom.py
   scripts/generate_aerial_lidar_patterns.py
   scripts/generate_high_alt_corridor_world.py
+  scripts/launch_rviz_after_sim.sh
   scripts/px4_uav_bridge_node.py
   scripts/render_callis_sdf.py
+  scripts/rviz_robot_markers.py
   scripts/stage_h0_eval.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )

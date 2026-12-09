@@ -32,19 +32,95 @@
     <origin xyz="0.0 0.0 0.0" rpy="0 0 0"/>
   </joint>
 
-  <!-- 16-beam VLP-16 mounted 0.18 m above top_plate_link (~0.57 m above ground) using GPU raytracing -->
+  <!-- 16-beam VLP-16 mounted 0.18 m above top_plate_link (~0.57 m above ground).
+       Use CPU ODE physics raytracing (gpu="false") so Gazebo 11 headless GLX/OGRE
+       never shares/corrupts depth textures with the UAV/UGV RGB cameras or hits
+       visual-only artifacts. 16x360 @ 6 Hz (34.6k rays/s, 1.0 deg horizontal)
+       delivers crisp 360 deg obstacle detection and denser blind-spot mapping
+       without sparse concentric scan rings. -->
   <xacro:VLP-16
     parent="callis_vlp16_riser_link"
     name="velodyne"
     topic="/velodyne_points"
-    hz="10"
+    hz="6"
     lasers="16"
-    samples="900"
+    samples="360"
     collision_range="0.3"
     min_range="0.5"
-    max_range="40.0"
+    max_range="25.0"
     noise="0.008"
-    gpu="true">
+    gpu="false">
     <origin xyz="0.0 0.0 0.18" rpy="0 0 0"/>
   </xacro:VLP-16>
+
+  <!-- Calibrated forward RGB camera for UGV semantic segmentation (SegFormer-B0 Cityscapes).
+       Mounted directly on base_link at exact known extrinsic (xyz=0.34 0 0.34, rpy=0 0.08 0)
+       so Gazebo optical pose and live_semantic_fusion.py T_base_ugv_camera match exactly. -->
+  <link name="ugv_rgb_camera_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <box size="0.05 0.09 0.045"/>
+      </geometry>
+      <material name="ugv_cam_dark">
+        <color rgba="0.12 0.14 0.18 1.0"/>
+      </material>
+    </visual>
+    <inertial>
+      <mass value="0.12"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+  </link>
+
+  <joint name="ugv_rgb_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="ugv_rgb_camera_link"/>
+    <origin xyz="0.34 0.0 0.34" rpy="0.0 0.08 0.0"/>
+  </joint>
+
+  <link name="ugv_rgb_optical_frame"/>
+  <joint name="ugv_rgb_optical_joint" type="fixed">
+    <parent link="ugv_rgb_camera_link"/>
+    <child link="ugv_rgb_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963267948966 0.0 -1.5707963267948966"/>
+  </joint>
+
+  <gazebo reference="ugv_rgb_camera_link">
+    <sensor type="camera" name="ugv_rgb_camera">
+      <update_rate>5.0</update_rate>
+      <camera name="ugv_front_rgb">
+        <horizontal_fov>1.4835298641951802</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.15</near>
+          <far>80.0</far>
+        </clip>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.005</stddev>
+        </noise>
+      </camera>
+      <plugin name="ugv_rgb_camera_plugin" filename="libgazebo_ros_camera.so">
+        <alwaysOn>true</alwaysOn>
+        <updateRate>5.0</updateRate>
+        <robotNamespace>/ugv</robotNamespace>
+        <cameraName>rgb</cameraName>
+        <imageTopicName>image_raw</imageTopicName>
+        <cameraInfoTopicName>camera_info</cameraInfoTopicName>
+        <frameName>ugv_rgb_optical_frame</frameName>
+        <hackBaseline>0.0</hackBaseline>
+        <distortionK1>0.0</distortionK1>
+        <distortionK2>0.0</distortionK2>
+        <distortionK3>0.0</distortionK3>
+        <distortionT1>0.0</distortionT1>
+        <distortionT2>0.0</distortionT2>
+      </plugin>
+    </sensor>
+  </gazebo>
 </robot>

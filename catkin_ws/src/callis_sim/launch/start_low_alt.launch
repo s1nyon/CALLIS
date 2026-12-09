@@ -17,11 +17,19 @@
     <arg name="ugv_laser" default="true"/>
     <arg name="ugv_lidar" default="3d"/>
     <arg name="ugv_move_base" default="false"/>
-    <arg name="ugv_continuous_correction" default="true"/>
+    <arg name="ugv_continuous_correction" default="false"/>
+    <arg name="ugv_localization" default="reg"/>
+    <arg name="ugv_init_perturb_x" default="0.0"/>
+    <arg name="ugv_init_perturb_y" default="0.0"/>
+    <arg name="ugv_init_perturb_yaw" default="0.0"/>
+    <arg name="ugv_map_topic" default="/callis/live/uav_prior_tiles"/>
+    <arg name="ugv_map_sync_topic" default="/callis/live/uav_prior_tiles/sync_request"/>
     <arg name="lidar_install" default="upright_tilted"/>
     <arg name="rgb_install" default="forward_down_30"/>
     <arg name="fast_lio" default="false"/>
     <arg name="gnss_fusion" default="false"/>
+    <arg name="gnss_synthetic_noise" default="false"/>
+    <arg name="px4_vision_fusion" default="false"/>
     <arg name="planner" default="direct"/>
     <arg name="cruise_altitude" default="7.0"/>
     <arg name="uav_x" default="3.0"/>
@@ -52,6 +60,7 @@
               ns="mavros"/>
 
     <group if="$(arg spawn_ugv)">
+        <env name="HUSKY_CONFIG_EXTRAS" value="$(find callis_ugv_nav)/config/husky_fast_control.yaml"/>
         <env if="$(eval arg('ugv_laser') and arg('ugv_lidar') == '2d')" name="HUSKY_LMS1XX_ENABLED" value="1"/>
         <env if="$(eval arg('ugv_laser') and arg('ugv_lidar') == '2d')" name="HUSKY_LMS1XX_TOPIC" value="front/scan"/>
         <env if="$(eval arg('ugv_laser') and arg('ugv_lidar') == '3d')" name="HUSKY_LMS1XX_ENABLED" value="0"/>
@@ -63,7 +72,10 @@
             <arg name="yaw" value="$(arg ugv_yaw)"/>
             <arg name="joystick" value="false"/>
         </include>
-        <node pkg="callis_sim" type="align_ugv_odom.py" name="align_ugv_odom" output="screen">
+        <rosparam if="$(eval arg('ugv_laser') and arg('ugv_lidar') == '3d')"
+                  param="/ugv/rgb/image_raw/disable_pub_plugins">[image_transport/compressedDepth]</rosparam>
+        <node if="$(eval arg('ugv_localization') != 'reg')"
+              pkg="callis_sim" type="align_ugv_odom.py" name="align_ugv_odom" output="screen">
             <param name="world_frame" value="callis_map"/>
             <param name="odom_frame" value="odom"/>
             <param name="gazebo_model" value="husky"/>
@@ -76,6 +88,33 @@
             <param name="map_origin_y" value="$(arg uav_y)"/>
             <param name="map_origin_z" value="0.0"/>
             <param name="continuous_correction" value="$(arg ugv_continuous_correction)"/>
+        </node>
+        <node if="$(eval arg('ugv_localization') == 'reg')"
+              pkg="callis_ugv_nav" type="ugv_map_localizer" name="ugv_map_localizer" output="screen">
+            <param name="world_frame" value="callis_map"/>
+            <param name="odom_frame" value="odom"/>
+            <param name="base_frame" value="base_link"/>
+            <param name="lidar_topic" value="/velodyne_points"/>
+            <param name="odom_topic" value="/odometry/filtered"/>
+            <param name="map_topic" value="$(arg ugv_map_topic)"/>
+            <param name="map_sync_topic" value="$(arg ugv_map_sync_topic)"/>
+            <param name="uav_pose_topic" value="/callis/live/uav_pose"/>
+            <param name="pose_topic" value="/callis/ugv/pose"/>
+            <param name="trajectory_topic" value="/callis/ugv/trajectory"/>
+            <param name="registered_cloud_topic" value="/callis/ugv/registered_cloud"/>
+            <param name="stats_topic" value="/callis/ugv/localization_stats"/>
+            <param name="gazebo_model" value="husky"/>
+            <param name="model_states_topic" value="/gazebo/model_states"/>
+            <param name="spawn_x" value="$(arg ugv_x)"/>
+            <param name="spawn_y" value="$(arg ugv_y)"/>
+            <param name="spawn_z" value="$(arg ugv_z)"/>
+            <param name="spawn_yaw" value="$(arg ugv_yaw)"/>
+            <param name="map_origin_x" value="$(arg uav_x)"/>
+            <param name="map_origin_y" value="$(arg uav_y)"/>
+            <param name="map_origin_z" value="0.0"/>
+            <param name="init_perturb_x" value="$(arg ugv_init_perturb_x)"/>
+            <param name="init_perturb_y" value="$(arg ugv_init_perturb_y)"/>
+            <param name="init_perturb_yaw" value="$(arg ugv_init_perturb_yaw)"/>
         </node>
         <include if="$(arg ugv_move_base)" file="$(find callis_ugv_nav)/launch/ugv_move_base.launch">
             <arg name="ugv_lidar" value="$(arg ugv_lidar)"/>
@@ -116,6 +155,7 @@
     <!-- Optional asynchronous LIO + GNSS pose-graph fusion -->
     <include if="$(arg gnss_fusion)" file="$(find callis_lio_mapping)/launch/gnss_fusion.launch">
         <arg name="lidar_install" value="$(arg lidar_install)"/>
+        <arg name="synthetic_noise" value="$(arg gnss_synthetic_noise)"/>
     </include>
 
     <!-- Optional SUPER 3D local obstacle avoidance -->
@@ -123,8 +163,26 @@
         <arg name="gnss_fusion" value="$(arg gnss_fusion)"/>
         <arg name="lidar_install" value="$(arg lidar_install)"/>
         <arg name="cruise_altitude" value="$(arg cruise_altitude)"/>
+        <arg name="px4_vision_fusion" value="$(arg px4_vision_fusion)"/>
     </include>
 
+    <!-- Lightweight 3D UAV & UGV primitive models for RViz (connection-gated: 0% CPU when RViz is closed) -->
+    <node pkg="callis_sim" type="rviz_robot_markers.py" name="rviz_robot_markers" output="screen">
+        <param name="frame_id" value="callis_map"/>
+        <param name="markers_topic" value="/callis/rviz/robot_models"/>
+        <param name="uav_odom_topic" value="/callis/super/odom"/>
+        <param name="uav_pose_topic" value="/callis/live/uav_pose"/>
+        <param name="uav_fallback_pose_topic" value="/mavros/local_position/pose"/>
+        <param name="ugv_pose_topic" value="/callis/ugv/pose"/>
+        <param name="uav_scale" value="1.35"/>
+        <param name="ugv_scale" value="1.0"/>
+        <param name="uav_pose_pitch_compensation_rad" value="$(arg lidar_pitch)"/>
+        <param name="max_rate_hz" value="20.0"/>
+    </node>
+
     <node if="$(arg rviz)" pkg="rviz" type="rviz" name="rviz"
-          args="-d $(arg rviz_config)" output="screen"/>
+          launch-prefix="$(find callis_sim)/scripts/launch_rviz_after_sim.sh"
+          args="-d $(arg rviz_config)" output="screen">
+        <env name="DISABLE_ROS1_EOL_WARNINGS" value="1"/>
+    </node>
 </launch>

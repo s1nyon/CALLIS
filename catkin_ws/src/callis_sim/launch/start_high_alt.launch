@@ -112,5 +112,8 @@
           args="0 0 0 $(arg rgb_qx) $(arg rgb_qy) $(arg rgb_qz) $(arg rgb_qw) uav/rgb_camera_link uav/rgb_optical_frame"/>
 
     <node if="$(arg rviz)" pkg="rviz" type="rviz" name="rviz"
-          args="-d $(find callis_sim)/config/callis.rviz" output="screen"/>
+          launch-prefix="$(find callis_sim)/scripts/launch_rviz_after_sim.sh"
+          args="-d $(find callis_sim)/config/callis.rviz" output="screen">
+        <env name="DISABLE_ROS1_EOL_WARNINGS" value="1"/>
+    </node>
 </launch>

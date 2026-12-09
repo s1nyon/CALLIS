@@ -258,7 +258,7 @@ def build_high_alt_context(
         payload_imu_noise=f"{float(imu['gaussian_noise']):.6f}",
         rgb_mass=f"{rgb_mass:.6f}",
         rgb_pose=" ".join(f"{v:.6f}" for v in [*rgb_xyz, *rgb_rpy]),
-        rgb_rate_hz=f"{float(selected_rgb['update_rate_hz']):.1f}",
+        rgb_rate_hz=f"{float(args.rgb_rate_hz or selected_rgb['update_rate_hz']):.1f}",
         rgb_hfov_rad=f"{float(selected_rgb['horizontal_fov_rad']):.8f}",
         rgb_width=int(selected_rgb["width"]),
         rgb_height=int(selected_rgb["height"]),
@@ -377,7 +377,7 @@ def build_low_alt_context(
         lidar_imu_noise=f"{float(imu['gaussian_noise']):.6f}",
         rgb_mass=f"{rgb_mass:.6f}",
         rgb_pose=" ".join(f"{v:.6f}" for v in [*rgb_xyz, *rgb_rpy]),
-        rgb_rate_hz=f"{float(selected_rgb['update_rate_hz']):.1f}",
+        rgb_rate_hz=f"{float(args.rgb_rate_hz or selected_rgb['update_rate_hz']):.1f}",
         rgb_hfov_rad=f"{float(selected_rgb['horizontal_fov_rad']):.8f}",
         rgb_width=int(selected_rgb["width"]),
         rgb_height=int(selected_rgb["height"]),
@@ -410,6 +410,7 @@ def main() -> int:
     parser.add_argument("--rgb-installation", default=None, help="RGB installation from sensor_frames_<profile>.json")
     parser.add_argument("--lidar-samples", type=int, default=None, help="Override points_per_scan")
     parser.add_argument("--lidar-range-max", type=float, default=None, help="Override LiDAR max range (m)")
+    parser.add_argument("--rgb-rate-hz", type=float, default=None, help="Override RGB camera update rate (Hz)")
     parser.add_argument("--skip-plugin-check", action="store_true", help="Skip plugin .so discovery (unit tests)")
     args = parser.parse_args()
 

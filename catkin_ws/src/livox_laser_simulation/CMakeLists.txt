@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(livox_laser_simulation)
 
-add_compile_options(-std=c++17)
+add_compile_options(-std=c++17 -O3)
 
 find_package(catkin REQUIRED COMPONENTS
   gazebo_ros
