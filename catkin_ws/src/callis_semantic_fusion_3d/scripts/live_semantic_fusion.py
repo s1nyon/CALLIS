@@ -1096,6 +1096,31 @@ class LiveSemanticMapEngine:
                         )
                         bad_vehicle = (predicted == 7) & (h_ag > 3.2)
                         keep = keep & ~(bad_ground | bad_vehicle)
+                        if src_bit == ugv_coop_layer.SOURCE_UGV and np.any(keep):
+                            # Horizontal ground camera grazes flat asphalt near
+                            # the horizon and can bleed distant buildings/cars
+                            # onto low UAV road voxels; protect ground surfaces.
+                            bad_ugv_low_vertical = (
+                                np.isin(predicted, (2, 3)) & (h_ag < 0.45)
+                            )
+                            is_uav_road = (
+                                (self._labels[rows] == 1)
+                                & (
+                                    (
+                                        self._source_mask[rows]
+                                        & np.uint8(ugv_coop_layer.SOURCE_UAV)
+                                    )
+                                    != 0
+                                )
+                            )
+                            bad_ugv_road_overwrite = (
+                                is_uav_road
+                                & np.isin(predicted, (2, 3, 7))
+                                & (h_ag < 0.85)
+                            )
+                            keep = keep & ~(
+                                bad_ugv_low_vertical | bad_ugv_road_overwrite
+                            )
                     if np.any(keep):
                         voted_rows = rows[keep]
                         voted_cols = columns[keep].astype(np.int64)
@@ -2201,6 +2226,9 @@ class LiveSemanticFusionNode:
         self._ugv_fusion_queue = deque(maxlen=FUSION_BACKLOG)
         self._ugv_scans_ingested = 0
         self._ugv_semantic_frames_fused = 0
+        self._ugv_last_sem_pose = None
+        self._ugv_sem_min_dist_m = 0.40
+        self._ugv_sem_min_yaw_rad = 0.15
         self._ugv_uav_mask_radius_m = 0.85
         if self.ugv_coop:
             xyz_str = str(getattr(args, "ugv_camera_xyz", "0.34,0.0,0.34"))
@@ -3226,36 +3254,53 @@ class LiveSemanticFusionNode:
                         u_k = None
                     t_map_ugv = self._interpolate_ugv_pose(u_stamp)
                     if u_k is not None and t_map_ugv is not None:
-                        t_eng_cam = (
-                            self._t_engine_map()
-                            @ t_map_ugv
-                            @ self.t_base_ugv_camera
-                        )
-                        u_res = self.engine.fuse_camera_semantic_frame(
-                            u_stamp,
-                            u_cls,
-                            u_conf,
-                            u_k,
-                            t_eng_cam,
-                            source_weight=self.ugv_source_weight,
-                            source_bit=ugv_coop_layer.SOURCE_UGV,
-                            max_depth_m=self.ugv_camera_max_depth_m,
-                            height_prior=True,
-                            return_votes=True,
-                        )
-                        if u_res.get("voted_voxels", 0) > 0:
-                            sem_anchor = self._nearest_uav_anchor_pose(
-                                t_eng_cam[:2, 3]
+                        ux = float(t_map_ugv[0, 3])
+                        uy = float(t_map_ugv[1, 3])
+                        uyaw = float(math.atan2(t_map_ugv[1, 0], t_map_ugv[0, 0]))
+                        skip_stationary = False
+                        if (
+                            self._ugv_last_sem_pose is not None
+                            and self._ugv_semantic_frames_fused >= 2
+                        ):
+                            lx, ly, lyaw = self._ugv_last_sem_pose
+                            dyaw = abs(math.atan2(math.sin(uyaw - lyaw), math.cos(uyaw - lyaw)))
+                            if (
+                                math.hypot(ux - lx, uy - ly) < self._ugv_sem_min_dist_m
+                                and dyaw < self._ugv_sem_min_yaw_rad
+                            ):
+                                skip_stationary = True
+                        if not skip_stationary:
+                            t_eng_cam = (
+                                self._t_engine_map()
+                                @ t_map_ugv
+                                @ self.t_base_ugv_camera
                             )
-                            self.ugv_coop_store.add_semantic_votes(
-                                u_res["voted_keys"],
-                                u_res["voted_columns"],
-                                u_res["voted_scores"],
-                                xyz_fallback=u_res["voted_xyz"],
-                                apply_source_weight=False,
-                                anchor_pose=sem_anchor,
+                            u_res = self.engine.fuse_camera_semantic_frame(
+                                u_stamp,
+                                u_cls,
+                                u_conf,
+                                u_k,
+                                t_eng_cam,
+                                source_weight=self.ugv_source_weight,
+                                source_bit=ugv_coop_layer.SOURCE_UGV,
+                                max_depth_m=self.ugv_camera_max_depth_m,
+                                height_prior=True,
+                                return_votes=True,
                             )
-                            self._ugv_semantic_frames_fused += 1
+                            if u_res.get("voted_voxels", 0) > 0:
+                                sem_anchor = self._nearest_uav_anchor_pose(
+                                    t_eng_cam[:2, 3]
+                                )
+                                self.ugv_coop_store.add_semantic_votes(
+                                    u_res["voted_keys"],
+                                    u_res["voted_columns"],
+                                    u_res["voted_scores"],
+                                    xyz_fallback=u_res["voted_xyz"],
+                                    apply_source_weight=False,
+                                    anchor_pose=sem_anchor,
+                                )
+                                self._ugv_semantic_frames_fused += 1
+                                self._ugv_last_sem_pose = (ux, uy, uyaw)
         finally:
             self.fusing = False
 

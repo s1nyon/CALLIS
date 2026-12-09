@@ -996,6 +996,55 @@ class PrecisionAndSyncTests(unittest.TestCase):
         self.assertEqual(int((~keep).sum()), 2)
         np.testing.assert_array_equal(keep, [True, True, False, False, True, True])
 
+    def test_ugv_camera_cannot_overwrite_low_uav_road_into_building_or_vehicle(self):
+        engine = make_engine(voxel_m=0.20, min_views=1)
+        # Seed 25 ground-level road voxels + 10 wall voxels at x=5 m ahead of origin.
+        xs = np.linspace(4.0, 6.0, 5)
+        ys = np.linspace(-1.0, 1.0, 5)
+        gx, gy = np.meshgrid(xs, ys)
+        road_pts = np.column_stack([gx.ravel(), gy.ravel(), np.full(25, 0.25)])
+        wall_pts = np.column_stack(
+            [np.full(10, 5.0), np.linspace(-1.0, 1.0, 10), np.full(10, 1.20)]
+        )
+        all_pts = np.vstack([road_pts, wall_pts])
+        engine.add_scan(all_pts, source_bit=live.ugv_coop_layer.SOURCE_UAV)
+
+        # Pre-label the 25 low points as UAV Road (label=1).
+        low_mask = engine._xyz[: engine._n, 2] < 0.5
+        engine._labels[: engine._n][low_mask] = 1
+        road_col = int(engine.class_column[1])
+        engine._votes[: engine._n][low_mask, road_col] = 2
+        engine._scores[: engine._n][low_mask, road_col] = 2.0
+        engine._observations[: engine._n][low_mask] = 2
+
+        # Horizontal UGV camera at (0, 0, 0.45) looking along +X with optical +Z=+X, +X=-Y, +Y=-Z.
+        t_map_cam = np.eye(4, dtype=np.float64)
+        t_map_cam[:3, :3] = np.array(
+            [[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]],
+            dtype=np.float64,
+        )
+        t_map_cam[:3, 3] = [0.0, 0.0, 0.45]
+        k = np.array([[200.0, 0.0, 160.0], [0.0, 200.0, 120.0], [0.0, 0.0, 1.0]])
+
+        # Simulate background building bleed (class 2) over the entire frame.
+        cls_hw = np.full((240, 320), 2, dtype=np.uint8)
+        conf_hw = np.full((240, 320), 255, dtype=np.uint8)
+        engine.fuse_camera_semantic_frame(
+            1_000_000_000,
+            cls_hw,
+            conf_hw,
+            k,
+            t_map_cam,
+            source_weight=5.0,
+            source_bit=live.ugv_coop_layer.SOURCE_UGV,
+            max_depth_m=18.0,
+            height_prior=True,
+        )
+
+        # Low UAV Road voxels must stay Road (1); elevated wall voxels accept Building (2).
+        self.assertTrue(np.all(engine._labels[: engine._n][low_mask] == 1))
+        self.assertTrue(np.any(engine._labels[: engine._n][~low_mask] == 2))
+
 
 if __name__ == "__main__":
     unittest.main()

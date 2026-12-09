@@ -40,6 +40,7 @@ class SuperPx4BridgeCore:
         max_cmd_vel_mps: float = 4.5,
         max_cmd_acc_mps2: float = 6.0,
         recovery_hold_s: float = 3.0,
+        enable_yaw_alignment: bool = True,
     ) -> None:
         self.takeoff_altitude_m = float(takeoff_altitude_m)
         self.takeoff_tol_m = float(takeoff_tol_m)
@@ -57,6 +58,7 @@ class SuperPx4BridgeCore:
         self.max_cmd_vel_mps = float(max_cmd_vel_mps)
         self.max_cmd_acc_mps2 = float(max_cmd_acc_mps2)
         self.recovery_hold_s = float(recovery_hold_s)
+        self.enable_yaw_alignment = bool(enable_yaw_alignment)
 
         self.state: str = "WAIT_READY"
         self.offset: np.ndarray = np.zeros(3, dtype=np.float64)
@@ -154,7 +156,7 @@ class SuperPx4BridgeCore:
         """
         if self.super_pos is None or self.px4_pos is None:
             return
-        if self.super_yaw is not None:
+        if self.enable_yaw_alignment and self.super_yaw is not None:
             self.yaw_offset = self._wrap_angle(self.super_yaw - self.px4_yaw)
         else:
             self.yaw_offset = 0.0
@@ -477,10 +479,18 @@ def _run_ros_node() -> None:
         publish_px4_odometry = publish_px4_odometry_raw.strip().lower() in ("1", "true", "yes", "on")
     else:
         publish_px4_odometry = bool(publish_px4_odometry_raw)
+    enable_yaw_alignment_raw = rospy.get_param("~enable_yaw_alignment", False)
+    if isinstance(enable_yaw_alignment_raw, str):
+        enable_yaw_alignment = enable_yaw_alignment_raw.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        enable_yaw_alignment = bool(enable_yaw_alignment_raw)
     px4_odometry_topic = str(rospy.get_param("~px4_odometry_topic", "/mavros/odometry/out"))
     px4_vision_pose_topic = str(rospy.get_param("~px4_vision_pose_topic", "/mavros/vision_pose/pose"))
 
-    core = SuperPx4BridgeCore(takeoff_altitude_m=takeoff_alt)
+    core = SuperPx4BridgeCore(
+        takeoff_altitude_m=takeoff_alt,
+        enable_yaw_alignment=enable_yaw_alignment,
+    )
     lock = threading.Lock()
     last_service_call = [0.0]
 

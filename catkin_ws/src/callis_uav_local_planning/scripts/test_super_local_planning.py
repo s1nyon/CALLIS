@@ -316,6 +316,28 @@ class TestSuperLocalPlanning(unittest.TestCase):
             self.assertAlmostEqual(wps[1][2], 7.0)
             self.assertAlmostEqual(wps[1][3], math.pi / 2.0, places=5)
 
+    def test_bridge_disables_yaw_alignment_when_flag_false(self) -> None:
+        core = bridge.SuperPx4BridgeCore(
+            takeoff_altitude_m=7.0,
+            enable_yaw_alignment=False,
+        )
+        core.update_px4_state(True, False, "POSCTL")
+        core.update_px4_pose([0.0, 0.0, 0.1], 0.12)
+        core.update_super_odom([3.0, 0.0, 0.1], yaw_rad=0.0)
+        core.step(0.0)
+        core.update_px4_state(True, True, "OFFBOARD")
+        core.update_px4_pose([0.0, 0.0, 7.0], 0.12)
+        core.update_super_odom([3.0, 0.0, 7.0], yaw_rad=0.0)
+        core.step(1.0)
+        self.assertEqual(core.state, "HOVER_READY")
+        self.assertAlmostEqual(core.yaw_offset, 0.0, places=9)
+        # Even 45 m away after GNSS ENU alignment, pure translation holds zero residual.
+        core.update_px4_pose([45.0, 0.0, 7.0], 0.0)
+        core.update_super_odom([48.0, 0.0, 7.0], yaw_rad=0.0)
+        core.step(2.0)
+        self.assertEqual(core.state, "HOVER_READY")
+
 
 if __name__ == "__main__":
     unittest.main()
+
