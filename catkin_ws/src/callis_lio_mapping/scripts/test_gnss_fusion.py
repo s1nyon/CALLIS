@@ -235,6 +235,128 @@ class TestGnssFusionCore(unittest.TestCase):
         self.assertLess(z_std, 0.45, f"Cruise Z std under 2m GNSS noise too high: {z_std:.3f} m")
         self.assertLess(opt["solve_ms"], 150.0, f"Optimizer too slow: {opt['solve_ms']:.1f} ms")
 
+    def test_default_vertical_sigmas_and_large_graph_optimize_params(self) -> None:
+        graph = core.LioGnssPoseGraph()
+        # FAST-LIO's smooth local vertical odometry is trusted, while GNSS Z keeps
+        # only gentle long-term authority so adjacent keyframes are not yanked.
+        self.assertAlmostEqual(graph.odom_sigma_z_m, 0.06, places=9)
+        self.assertAlmostEqual(graph.gnss_sigma_z_m, 0.75, places=9)
+        self.assertEqual(graph.optimize_stride_large, 8)
+        self.assertEqual(graph.optimize_large_kf_thresh, 150)
+        self.assertEqual(graph._kfs_since_opt, 0)
+
+        kf = core.Keyframe(
+            kf_id=0,
+            stamp_ns=0,
+            t_lio=np.eye(4),
+            t_level=np.eye(4),
+            p_map=np.zeros(3),
+            q_map=np.array([0.0, 0.0, 0.0, 1.0]),
+        )
+        self.assertAlmostEqual(kf.gnss_sigma_z, 0.75, places=9)
+
+    def test_vertical_smoothness_under_gnss_z_jitter(self) -> None:
+        """+-1 m single-point GNSS Z jitter must not warp a smooth level flight."""
+        graph = core.LioGnssPoseGraph(
+            keyframe_dist_m=100.0,  # Force one keyframe per 0.5 s sample.
+            keyframe_time_s=0.5,
+            min_align_baseline_m=5.0,
+            min_align_pairs=6,
+            odom_sigma_z_m=0.05,
+            gnss_sigma_z_m=0.90,
+        )
+        rng = np.random.default_rng(2024)
+        true_z = 7.0
+        raw_gnss_z: list[float] = []
+        n_steps = 80
+        for i in range(n_steps):
+            stamp_ns = (i + 1) * 500_000_000
+            # Perfectly smooth level LIO odometry: X/Y move, Z stays at 7 m.
+            p_true = np.array([1.0 * i, 0.02 * i, true_z], dtype=np.float64)
+            gnss = p_true.copy()
+            gnss[2] = true_z + rng.uniform(-1.0, 1.0)
+            raw_gnss_z.append(float(gnss[2]))
+            graph.add_gnss_enu(stamp_ns, gnss)
+            graph.add_lio_odom(stamp_ns, p_true, [0.0, 0.0, 0.0, 1.0])
+
+        self.assertTrue(graph.aligned)
+        self.assertGreaterEqual(len(graph.keyframes), 60)
+
+        # Skip the initial alignment transient; the fused map Z must stay flat.
+        fused_z = np.asarray([kf.p_map[2] for kf in graph.keyframes[10:]])
+        fused_rmse = float(np.sqrt(np.mean((fused_z - true_z) ** 2)))
+        fused_max_err = float(np.max(np.abs(fused_z - true_z)))
+        raw_rmse = float(np.sqrt(np.mean((np.asarray(raw_gnss_z) - true_z) ** 2)))
+
+        self.assertGreater(raw_rmse, 0.45, "Test did not inject enough GNSS Z jitter")
+        self.assertLess(
+            fused_rmse,
+            0.40,
+            f"Fused Z RMSE under +-1 m GNSS jitter too high: {fused_rmse:.3f} m",
+        )
+        self.assertLess(
+            fused_rmse,
+            0.5 * raw_rmse,
+            f"Fused Z RMSE {fused_rmse:.3f} m not much smaller than raw {raw_rmse:.3f} m",
+        )
+        self.assertLess(
+            fused_max_err,
+            0.60,
+            f"Fused Z warped by {fused_max_err:.3f} m under +-1 m GNSS jitter",
+        )
+
+    def test_optimize_stride_throttles_large_graph_but_loop_closure_forces_optimize(self) -> None:
+        graph = core.LioGnssPoseGraph(
+            keyframe_dist_m=100.0,  # Force one keyframe per 0.5 s sample.
+            keyframe_time_s=0.5,
+            min_align_baseline_m=5.0,
+            min_align_pairs=6,
+            optimize_large_kf_thresh=12,
+            optimize_stride_large=3,
+        )
+        calls = {"count": 0}
+        original_optimize = graph.optimize
+
+        def counting_optimize(*args, **kwargs):
+            calls["count"] += 1
+            return original_optimize(*args, **kwargs)
+
+        graph.optimize = counting_optimize  # type: ignore[method-assign]
+
+        calls_at_threshold = 0
+        n_steps = 28
+        for i in range(n_steps):
+            stamp_ns = (i + 1) * 500_000_000
+            p_true = np.array([1.0 * i, 0.0, 7.0], dtype=np.float64)
+            graph.add_gnss_enu(stamp_ns, p_true)
+            graph.add_lio_odom(stamp_ns, p_true, [0.0, 0.0, 0.0, 1.0])
+            if len(graph.keyframes) == 12:
+                self.assertTrue(graph.aligned)
+                calls_at_threshold = calls["count"]
+                # Alignment completes on keyframe 6, then every new keyframe up
+                # to the threshold is optimized (6..12 -> 7 calls).
+                self.assertEqual(calls_at_threshold, 7)
+
+        self.assertTrue(graph.aligned)
+        self.assertEqual(len(graph.keyframes), n_steps)
+        # 16 keyframes past the threshold at stride 3 -> exactly 5 optimizations,
+        # instead of one per keyframe.
+        self.assertEqual(calls["count"] - calls_at_threshold, 5)
+        self.assertLess(calls["count"] - calls_at_threshold, n_steps - 12)
+        # The final keyframe is off-stride, so a pending optimization is queued.
+        self.assertEqual(graph._kfs_since_opt, 1)
+
+        before_loop = calls["count"]
+        version_before = graph.keyframe_version
+        self.assertTrue(
+            graph.add_loop_closure(0, len(graph.keyframes) - 1, [0.0, 0.0, 0.0], 0.0)
+        )
+        # add_loop_closure() must optimize immediately, bypassing the stride.
+        self.assertEqual(calls["count"], before_loop + 1)
+        self.assertEqual(graph._kfs_since_opt, 0)
+        self.assertGreater(graph.keyframe_version, version_before)
+        self.assertEqual(graph.last_opt["loop_closure_count"], 1)
+
 
     def test_urban_canyon_gnss_outage_and_multipath_stress(self) -> None:
         """GNSS blackout + heavy multipath stress in a synthetic urban canyon."""

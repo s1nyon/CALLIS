@@ -295,10 +295,10 @@ private:
   int accum_frames_ = 3;
   double pose_blend_alpha_ = 0.65;
   double first_lock_alpha_ = 1.0;
-  double keyframe_min_dist_m_ = 0.45;
+  double keyframe_min_dist_m_ = 0.35;
   double keyframe_min_yaw_rad_ = 0.20;
   double keyframe_max_interval_s_ = 2.0;
-  double keyframe_max_ang_vel_rad_s_ = 0.15;
+  double keyframe_max_ang_vel_rad_s_ = 0.25;
   double keyframe_max_range_m_ = 12.0;
   double keyframe_half_fov_deg_ = 65.0;
   double scan_period_s_ = 1.0 / 6.0;
@@ -475,10 +475,10 @@ void UgvMapLocalizer::loadParameters()
   pnh_.param("accum_frames", accum_frames_, 3);
   pnh_.param("pose_blend_alpha", pose_blend_alpha_, 0.65);
   pnh_.param("first_lock_alpha", first_lock_alpha_, 1.0);
-  pnh_.param("keyframe_min_dist_m", keyframe_min_dist_m_, 0.45);
+  pnh_.param("keyframe_min_dist_m", keyframe_min_dist_m_, 0.35);
   pnh_.param("keyframe_min_yaw_rad", keyframe_min_yaw_rad_, 0.20);
   pnh_.param("keyframe_max_interval_s", keyframe_max_interval_s_, 2.0);
-  pnh_.param("keyframe_max_ang_vel_rad_s", keyframe_max_ang_vel_rad_s_, 0.15);
+  pnh_.param("keyframe_max_ang_vel_rad_s", keyframe_max_ang_vel_rad_s_, 0.25);
   pnh_.param("keyframe_max_range_m", keyframe_max_range_m_, 12.0);
   pnh_.param("keyframe_half_fov_deg", keyframe_half_fov_deg_, 65.0);
   pnh_.param("scan_period_s", scan_period_s_, 1.0 / 6.0);
@@ -487,9 +487,9 @@ void UgvMapLocalizer::loadParameters()
   pnh_.param("scan_min_range_m", scan_min_range_m_, 0.55);
   pnh_.param("scan_max_range_m", scan_max_range_m_, 22.0);
 
-  // Tighter default writeback gates for anti-ghosting cooperative mapping.
-  config_.keyframe_min_inlier_ratio = 0.72f;
-  config_.keyframe_max_rmse_m = 0.065f;
+  // Balanced default writeback gates for anti-ghosting cooperative mapping.
+  config_.keyframe_min_inlier_ratio = 0.62f;
+  config_.keyframe_max_rmse_m = 0.095f;
 
   pnh_.param("map_voxel_m", config_.map_voxel_m, config_.map_voxel_m);
   pnh_.param("scan_voxel_m", config_.scan_voxel_m, config_.scan_voxel_m);

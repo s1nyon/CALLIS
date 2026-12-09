@@ -97,10 +97,12 @@ class LioGnssFusionNode:
         self.loop_detector = (
             SubmapLoopDetector(
                 LoopClosureConfig(
-                    min_inlier_ratio=0.65,
-                    max_inlier_rmse_m=0.28,
-                    max_corr_xy_m=1.8,
-                    max_corr_yaw_deg=8.0,
+                    search_radius_xy_m=10.0,
+                    min_inlier_ratio=0.45,
+                    max_inlier_rmse_m=0.35,
+                    max_corr_xy_m=2.5,
+                    max_corr_z_m=1.5,
+                    max_corr_yaw_deg=15.0,
                 )
             )
             if self.enable_loop_closure
@@ -213,7 +215,7 @@ class LioGnssFusionNode:
             if msg.position_covariance[0] > 0.0 and msg.position_covariance[4] > 0.0:
                 sigma_xy = max(0.25, float(np.sqrt(0.5 * (msg.position_covariance[0] + msg.position_covariance[4]))))
             if msg.position_covariance[8] > 0.0:
-                sigma_z = max(0.35, float(np.sqrt(msg.position_covariance[8])))
+                sigma_z = max(0.75, float(np.sqrt(msg.position_covariance[8])))
         with self.lock:
             self.graph.add_gnss_lla(
                 stamp_ns,

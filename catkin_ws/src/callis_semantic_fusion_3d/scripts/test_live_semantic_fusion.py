@@ -177,6 +177,62 @@ class ExtrinsicsTests(unittest.TestCase):
                                    [0.0002, -0.0017, 0.085], atol=1e-12)
 
 
+class ScanGroundSanityTests(unittest.TestCase):
+    def test_default_engine_tolerates_long_transient_odom_pauses(self):
+        engine = make_engine()
+        self.assertGreaterEqual(engine.max_gap_ns, int(450_000_000))
+        self.assertGreaterEqual(engine.max_odoms, 1800)
+
+    def test_accepts_normal_road_and_building_scan(self):
+        rng = np.random.default_rng(11)
+        ground = np.column_stack((
+            rng.uniform(-25.0, 25.0, 400),
+            rng.uniform(-25.0, 25.0, 400),
+            rng.uniform(0.0, 0.25, 400),
+        ))
+        buildings = np.column_stack((
+            rng.uniform(-25.0, 25.0, 300),
+            rng.uniform(-25.0, 25.0, 300),
+            rng.uniform(0.5, 12.0, 300),
+        ))
+        sane, reason = live.check_scan_ground_sanity(
+            np.vstack([ground, buildings]))
+        self.assertTrue(sane)
+        self.assertEqual(reason, "")
+
+    def test_rejects_tilted_underground_fan_above_threshold(self):
+        rng = np.random.default_rng(12)
+        healthy = np.column_stack((
+            rng.uniform(-10.0, 10.0, 40),
+            rng.uniform(-10.0, 10.0, 40),
+            rng.uniform(0.0, 4.0, 40),
+        ))
+        underground = np.column_stack((
+            rng.uniform(-10.0, 10.0, 60),
+            rng.uniform(-10.0, 10.0, 60),
+            np.full(60, -3.5),
+        ))
+        sane, reason = live.check_scan_ground_sanity(
+            np.vstack([healthy, underground]))
+        self.assertFalse(sane)
+        self.assertIn("underground_frac", reason)
+        self.assertIn("-1.10", reason)
+
+    def test_empty_small_and_boundary_scans_are_accepted(self):
+        self.assertEqual(live.check_scan_ground_sanity(np.empty((0, 3))),
+                         (True, ""))
+        self.assertEqual(
+            live.check_scan_ground_sanity(np.full((49, 3), -9.0)), (True, ""))
+
+        boundary = np.zeros((100, 3), dtype=np.float64)
+        boundary[:20, 2] = -2.0  # exactly 20% -> not above the threshold
+        self.assertEqual(live.check_scan_ground_sanity(boundary), (True, ""))
+        boundary[20, 2] = -2.0   # 21% -> reject
+        sane, reason = live.check_scan_ground_sanity(boundary)
+        self.assertFalse(sane)
+        self.assertIn("underground_frac", reason)
+
+
 class ScanInsertionTests(unittest.TestCase):
     def test_incremental_merge_uses_running_centroid_and_counts(self):
         engine = make_engine()
@@ -1044,6 +1100,38 @@ class PrecisionAndSyncTests(unittest.TestCase):
         # Low UAV Road voxels must stay Road (1); elevated wall voxels accept Building (2).
         self.assertTrue(np.all(engine._labels[: engine._n][low_mask] == 1))
         self.assertTrue(np.any(engine._labels[: engine._n][~low_mask] == 2))
+
+    def test_scan_tilt_gate_in_map_frame_handles_20deg_lidar_mount(self):
+        # 20-deg nose-down upright_tilted lidar mount in body frame
+        r_base_lidar = live._quaternion_matrix(
+            live._quaternion_from_euler(0.0, math.radians(20.0), 0.0)
+        )
+        t_map_cam = np.eye(4, dtype=np.float64)
+        t_map_cam[:3, :3] = r_base_lidar
+
+        # Level UAV: raw LIO pose t_lio = I in camera_init -> R_map_lidar = R_base_lidar -> 0 deg body tilt
+        r_map_lidar_level = t_map_cam[:3, :3] @ np.eye(3, dtype=np.float64)
+        q_level = live._quaternion_from_matrix(r_map_lidar_level)
+        steady, reason = live.check_motion_write_gate(
+            None, None, 1_000_000_000, q_level,
+            max_angular_vel_rad_s=0.0, max_tilt_deg=16.0,
+            check_tilt=True, r_base_sensor=r_base_lidar,
+        )
+        self.assertTrue(steady, reason)
+
+        # 20-deg nose-down UAV pitch: raw LIO rotates by +20 deg pitch -> 20 deg body tilt > 16 deg
+        r_lio_pitched = live._quaternion_matrix(
+            live._quaternion_from_euler(0.0, math.radians(20.0), 0.0)
+        )
+        r_map_lidar_pitched = t_map_cam[:3, :3] @ r_lio_pitched
+        q_pitched = live._quaternion_from_matrix(r_map_lidar_pitched)
+        steady_p, reason_p = live.check_motion_write_gate(
+            None, None, 1_000_000_000, q_pitched,
+            max_angular_vel_rad_s=0.0, max_tilt_deg=16.0,
+            check_tilt=True, r_base_sensor=r_base_lidar,
+        )
+        self.assertFalse(steady_p)
+        self.assertIn("tilt=", reason_p)
 
 
 if __name__ == "__main__":

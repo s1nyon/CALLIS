@@ -35,6 +35,7 @@ import signal
 import sys
 import threading
 import time
+from typing import Tuple
 
 import numpy as np
 
@@ -321,7 +322,7 @@ class LiveSemanticMapEngine:
                  rgb_install="forward_down_30", camera_max_depth_m=30.0,
                  z_buffer_tolerance_m=0.25, min_views=2,
                  min_confidence=0.35, single_view_min_confidence=0.75,
-                 max_gap_ms=220.0, max_odoms=600, min_depth_m=0.02,
+                 max_gap_ms=450.0, max_odoms=1800, min_depth_m=0.02,
                  zbuf_dilate_px=0, boundary_erode_px=0,
                  weight_ref_range_m=20.0, denoise_isolated=False,
                  height_prior=False, odom_guard_enabled=True,
@@ -1711,6 +1712,41 @@ def compute_t_map_cam_synced(
     return t_map @ t_lio_inv
 
 
+def check_scan_ground_sanity(
+    xyz_map,
+    min_z_m=-1.1,
+    max_underground_frac=0.20,
+) -> Tuple[bool, str]:
+    """Reject severely tilted/corrupted scans from a low-altitude map write.
+
+    A healthy road/building scan keeps almost all returns at or above the
+    ground plane.  When more than ``max_underground_frac`` of the finite
+    points fall below ``min_z_m`` the scan is usually captured during a hard
+    tilt/roll (or the pose is corrupted), so writing it would smear an
+    underground fan through the map.  Empty and small (< 50 point) arrays are
+    accepted so startup/sparse frames never trigger the guard.
+
+    Returns ``(True, "")`` when the scan is safe to write, otherwise
+    ``(False, reason)``.
+    """
+    points = np.asarray(xyz_map, dtype=np.float64)
+    if points.size == 0 or points.ndim != 2 or points.shape[1] < 3:
+        return True, ""
+    points = points[:, :3]
+    finite = np.all(np.isfinite(points), axis=1)
+    points = points[finite]
+    if len(points) < 50:
+        return True, ""
+    underground = int(np.count_nonzero(points[:, 2] < float(min_z_m)))
+    underground_frac = underground / float(len(points))
+    if underground_frac > float(max_underground_frac):
+        return False, (
+            "underground_frac=%.2f>%.2f (below z=%.2fm)"
+            % (underground_frac, float(max_underground_frac), float(min_z_m))
+        )
+    return True, ""
+
+
 def check_motion_write_gate(
     prev_stamp_ns,
     prev_quat_xyzw,
@@ -2033,6 +2069,7 @@ class LiveSemanticFusionNode:
         self._motion_prev_stamp_ns = None
         self._motion_prev_quat = None
         self._motion_write_gated = False
+        self._motion_gate_hold_until_ns = 0
         self._motion_gate_reason = ""
         self.motion_gated_scan_count = 0
         self._motion_r_base_lidar = (
@@ -2621,7 +2658,7 @@ class LiveSemanticFusionNode:
                     self.engine.min_views,
                     self.engine.single_view_min_confidence,
                     ugv_min_points=2,
-                    suppress_near_uav_z_voxels=3,
+                    suppress_near_uav_z_voxels=2,
                     suppress_near_uav_xy_voxels=1,
                 )
                 merged.update(merged_coop)
@@ -2720,7 +2757,7 @@ class LiveSemanticFusionNode:
                 self.engine.min_views,
                 self.engine.single_view_min_confidence,
                 ugv_min_points=2,
-                suppress_near_uav_z_voxels=3,
+                suppress_near_uav_z_voxels=2,
                 suppress_near_uav_xy_voxels=1,
             )
             merged.update(merged_coop)
@@ -2791,6 +2828,13 @@ class LiveSemanticFusionNode:
                     r_base_sensor=self._motion_r_base_lidar,
                 )
                 self._motion_write_gated = not steady
+                if not steady:
+                    # Keep gating for a short hysteresis window so scans that
+                    # arrive just after a violent turn are rejected too.
+                    self._motion_gate_hold_until_ns = max(
+                        self._motion_gate_hold_until_ns,
+                        int(stamp) + 350_000_000,
+                    )
                 self._motion_gate_reason = reason
                 self._motion_prev_stamp_ns = stamp
                 self._motion_prev_quat = quat.copy()
@@ -2852,7 +2896,7 @@ class LiveSemanticFusionNode:
                     self.engine.odom_divergence_reason,
                 )
                 return
-            if self._motion_write_gated:
+            if self._motion_write_gated or self._motion_gate_hold_until_ns > stamp_ns:
                 self.motion_gated_scan_count += 1
                 self.first_cloud = True
                 self._maybe_write_ready()
@@ -2876,9 +2920,35 @@ class LiveSemanticFusionNode:
                         self.engine.rejected_scan_count,
                     )
                     return
+                t_map_cam = self._latest_t_map_cam
+                if t_map_cam is not None:
+                    r_map_lidar_scan = t_map_cam[:3, :3] @ t_lio[:3, :3]
+                else:
+                    r_map_lidar_scan = t_lio[:3, :3]
+                scan_quat = _quaternion_from_matrix(r_map_lidar_scan)
+                scan_steady, scan_reason = check_motion_write_gate(
+                    None,
+                    None,
+                    stamp_ns,
+                    scan_quat,
+                    max_angular_vel_rad_s=0.0,
+                    max_tilt_deg=self.max_write_tilt_deg,
+                    check_tilt=True,
+                    r_base_sensor=self._motion_r_base_lidar,
+                )
+                if not scan_steady:
+                    self.motion_gated_scan_count += 1
+                    self.first_cloud = True
+                    self._maybe_write_ready()
+                    self.rospy.loginfo_throttle(
+                        5,
+                        "Gating /cloud_registered write from scan tilt (%s; total=%d)",
+                        scan_reason,
+                        self.motion_gated_scan_count,
+                    )
+                    return
                 if len(xyz):
                     xyz = self.engine.filter_scan_range(xyz, t_lio[:3, 3])
-                t_map_cam = self._latest_t_map_cam
                 if t_map_cam is not None and len(xyz):
                     xyz_map = xyz @ t_map_cam[:3, :3].T + t_map_cam[:3, 3]
                 else:
@@ -2897,6 +2967,18 @@ class LiveSemanticFusionNode:
                         self.masked_dynamic_points += dropped
                         xyz_map = xyz_map[keep_non_agent]
                         xyz = xyz[keep_non_agent]
+                sane, sanity_reason = check_scan_ground_sanity(xyz_map)
+                if not sane:
+                    self.motion_gated_scan_count += 1
+                    self.first_cloud = True
+                    self._maybe_write_ready()
+                    self.rospy.loginfo_throttle(
+                        5,
+                        "Gating /cloud_registered write from ground sanity (%s; total=%d)",
+                        sanity_reason,
+                        self.motion_gated_scan_count,
+                    )
+                    return
                 self.engine.add_scan(xyz_map)
                 if len(xyz):
                     self.submap_store.add_scan(stamp_ns, xyz, t_lio)

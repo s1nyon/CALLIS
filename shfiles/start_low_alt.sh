@@ -401,7 +401,7 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
         --sensor-frames "$REPO_ROOT/catkin_ws/src/callis_sim/config/sensor_frames_low_alt.json"
         --lidar-install "$lidar_install"
         --rgb-install "$rgb_install"
-        --voxel-m 0.05
+        --voxel-m 0.08
         --scan-min-range-m 0.8
         --scan-max-range-m 23.0
         --camera-max-depth-m 22.0
@@ -418,10 +418,11 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
         --isolated-min-neighbors 2
         --isolated-coarse-scale 3
         --smooth-semantic-passes 1
-        --max-write-angular-vel-rad-s 1.2
-        --max-write-tilt-deg 26.0
+        --max-write-angular-vel-rad-s 0.70
+        --max-write-tilt-deg 16.0
+        --max-gap-ms 450.0
         --submap-reassemble-chunks 40
-        --submap-reassemble-interval-s 60.0
+        --submap-reassemble-interval-s 45.0
         --viz-topic /callis/live/semantic_map_viz
         --viz-tiled
         --viz-tile-rate-hz 5.0
@@ -466,7 +467,7 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
         mkdir -p "$output_dir"
         fusion_args+=(--save-final-npz "$output_dir/final_semantic_map.npz")
       fi
-      echo "[callis-start] Starting host live_semantic_fusion.py (0.05 m, 6 Hz, gnss_fusion=${gnss_fusion})..."
+      echo "[callis-start] Starting host live_semantic_fusion.py (0.08 m, 6 Hz, gnss_fusion=${gnss_fusion})..."
       python3 "$REPO_ROOT/catkin_ws/src/callis_semantic_fusion_3d/scripts/live_semantic_fusion.py" \
         "${fusion_args[@]}" >"$HOST_RUN_DIR/fusion.log" 2>&1 &
     fi

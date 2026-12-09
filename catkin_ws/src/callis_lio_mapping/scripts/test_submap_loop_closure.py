@@ -354,6 +354,89 @@ class TestSubmapLoopDetector(unittest.TestCase):
         )
         self.assertLess(abs(_wrap(edge.rel_dyaw_rad - true_yaw)) / DEG, 0.5)
 
+    def test_opposite_heading_forward_fov_revisit_needs_multi_kf_target(self):
+        """A forward-only sensor revisiting at 180 deg heading relies on multi-KF target submap."""
+        # Build a realistic 4-building city intersection so XY + yaw are well-constrained.
+        parts = []
+        gx, gy = np.meshgrid(np.arange(-14.0, 16.0, 0.45), np.arange(-8.0, 8.1, 0.45))
+        parts.append(np.column_stack([gx.ravel(), gy.ravel(), np.zeros(gx.size)]))
+        for bx0, bx1, by0, by1 in [
+            (-10.0, -4.0, 3.5, 8.0),
+            (-10.0, -4.0, -8.0, -3.5),
+            (1.0, 8.0, 3.5, 8.0),
+            (1.0, 8.0, -8.0, -3.5),
+        ]:
+            for yw in (by0, by1):
+                xs, zs = np.meshgrid(np.arange(bx0, bx1 + 0.1, 0.4), np.arange(0.3, 4.5, 0.4))
+                parts.append(np.column_stack([xs.ravel(), np.full(xs.size, yw), zs.ravel()]))
+            for xw in (bx0, bx1):
+                ys, zs = np.meshgrid(np.arange(by0, by1 + 0.1, 0.4), np.arange(0.3, 4.5, 0.4))
+                parts.append(np.column_stack([np.full(ys.size, xw), ys.ravel(), zs.ravel()]))
+        world_pts = np.vstack(parts)
+
+        def forward_fov_scan(pos: np.ndarray, yaw: float) -> np.ndarray:
+            rel = world_pts - pos
+            local = _rot_z(rel, -yaw)
+            # Simulate a 20-deg forward-tilted sensor that mostly sees x_local in [1.0, 12.0]
+            mask = (local[:, 0] >= 1.0) & (local[:, 0] <= 12.0) & (np.abs(local[:, 1]) <= 8.5)
+            return local[mask]
+
+        # First pass moving +X (yaw=0): keyframes 100..107 spaced 2.5 m apart from x=-12.5 to x=+5.0.
+        # Anchor kf=105 at x=0.0 sees x_world in [1.0, 12.0].
+        pass1_poses = {
+            100 + k: (np.array([-12.5 + 2.5 * k, 0.0, 3.0]), 0.0)
+            for k in range(8)
+        }
+        # Revisit pass moving -X (yaw=pi) near kf=105 (true x=0.3, y=0.2, z=3.1):
+        # forward FOV sees x_world in [-11.7, -0.7], which has ZERO overlap with single-scan kf=105
+        # ([1.0, 12.0]), but strong overlap with the multi-KF target submap!
+        true_p_j = np.array([0.3, 0.2, 3.1])
+        true_yaw_j = math.pi
+        scan_j = forward_fov_scan(true_p_j, true_yaw_j)
+        drifted_p_j = true_p_j + np.array([0.45, -0.35, 0.20])
+        drifted_yaw_j = _wrap(true_yaw_j + 4.0 * DEG)
+
+        # Single-scan target (target_window_kfs=0) cannot match opposite-heading forward FOV
+        single_det = slc.SubmapLoopDetector(
+            slc.LoopClosureConfig(
+                target_window_kfs=0,
+                max_candidates=1,
+                search_radius_xy_m=10.0,
+                min_inlier_ratio=0.45,
+                max_inlier_rmse_m=0.35,
+            )
+        )
+        for kfid, (p, y) in pass1_poses.items():
+            single_det.add_keyframe_scan(kfid, kfid * 1_000_000_000, forward_fov_scan(p, y), p, y)
+        single_det.add_keyframe_scan(160, 200_000_000_000, scan_j, drifted_p_j, drifted_yaw_j)
+        single_edge = single_det.detect_loop(160)
+        self.assertTrue(single_edge is None or not single_edge.accepted)
+
+        # Multi-KF target (target_window_kfs=3, max_candidates=5) closes the loop accurately!
+        multi_det = slc.SubmapLoopDetector(
+            slc.LoopClosureConfig(
+                target_window_kfs=3,
+                max_candidates=5,
+                search_radius_xy_m=10.0,
+                min_inlier_ratio=0.45,
+                max_inlier_rmse_m=0.35,
+                max_corr_xy_m=2.5,
+                max_corr_yaw_deg=15.0,
+            )
+        )
+        for kfid, (p, y) in pass1_poses.items():
+            multi_det.add_keyframe_scan(kfid, kfid * 1_000_000_000, forward_fov_scan(p, y), p, y)
+        multi_det.add_keyframe_scan(160, 200_000_000_000, scan_j, drifted_p_j, drifted_yaw_j)
+        edge = multi_det.detect_loop(160)
+        self.assertIsNotNone(edge)
+        assert edge is not None
+        self.assertTrue(edge.accepted, edge.reject_reason)
+        p_i_true, yaw_i_true = pass1_poses[edge.kf_i]
+        expected_dp = _rot_z(true_p_j - p_i_true, -yaw_i_true)
+        expected_dyaw = _wrap(true_yaw_j - yaw_i_true)
+        self.assertLess(float(np.linalg.norm(edge.rel_dp_in_i_frame - expected_dp)), 0.25)
+        self.assertLess(abs(_wrap(edge.rel_dyaw_rad - expected_dyaw)) / DEG, 2.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

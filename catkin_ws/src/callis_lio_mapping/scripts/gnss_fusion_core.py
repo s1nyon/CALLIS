@@ -319,7 +319,7 @@ class Keyframe:
     q_map: np.ndarray        # Optimized xyzw quaternion of T_map_lidar (4,)
     gnss_enu: Optional[np.ndarray] = None  # Matched GNSS ENU position (3,)
     gnss_sigma_xy: float = 0.45
-    gnss_sigma_z: float = 0.70
+    gnss_sigma_z: float = 0.75
 
 
 class LioGnssPoseGraph:
@@ -335,13 +335,15 @@ class LioGnssPoseGraph:
         min_align_pairs: int = 6,
         max_gnss_gap_s: float = 0.6,
         odom_sigma_xy_m: float = 0.08,
-        odom_sigma_z_m: float = 0.08,
+        odom_sigma_z_m: float = 0.06,
         odom_sigma_yaw_rad: float = 0.01,
         gnss_sigma_xy_m: float = 0.35,
-        gnss_sigma_z_m: float = 0.45,
+        gnss_sigma_z_m: float = 0.75,
         gnss_huber_m: float = 2.5,
         gnss_hard_gate_m: float = 12.0,
         synthetic_noise: Optional[SyntheticGnssNoiseConfig] = None,
+        optimize_stride_large: int = 8,
+        optimize_large_kf_thresh: int = 150,
     ) -> None:
         self.t_base_lidar = (
             np.eye(4, dtype=np.float64)
@@ -361,6 +363,12 @@ class LioGnssPoseGraph:
         self.gnss_sigma_z_m = float(gnss_sigma_z_m)
         self.gnss_huber_m = float(gnss_huber_m)
         self.gnss_hard_gate_m = float(gnss_hard_gate_m)
+        # Beyond ``optimize_large_kf_thresh`` keyframes, optimize every
+        # ``optimize_stride_large`` new keyframes instead of on every keyframe to
+        # cap pose-graph latency on 1000+ keyframe long-duration flights.
+        self.optimize_stride_large = max(1, int(optimize_stride_large))
+        self.optimize_large_kf_thresh = max(0, int(optimize_large_kf_thresh))
+        self._kfs_since_opt: int = 0
 
         self.noise_cfg = synthetic_noise or SyntheticGnssNoiseConfig(enabled=False)
         self._rng = np.random.default_rng(self.noise_cfg.seed)
@@ -666,10 +674,21 @@ class LioGnssPoseGraph:
             else:
                 just_aligned = self._maybe_progressive_realign()
             if self.aligned:
+                self._kfs_since_opt += 1
                 n_kf = len(self.keyframes)
-                stride = 1 if n_kf <= 30 else (3 if n_kf <= 150 else 5)
-                if just_aligned or (n_kf % stride == 0):
+                if n_kf <= self.optimize_large_kf_thresh:
+                    # Short/medium trajectories keep a fresh graph on every new
+                    # keyframe, preserving the fine-grained cadence expected by
+                    # the existing accuracy unit tests.
+                    should_optimize = True
+                else:
+                    should_optimize = (
+                        self._kfs_since_opt >= self.optimize_stride_large
+                    )
+                # Realignment milestones must never wait for the stride.
+                if just_aligned or should_optimize:
                     self.optimize()
+                    self._kfs_since_opt = 0
                     optimized = True
 
         p_out, q_out = self._predict_current_pose(t_lio, t_level)
@@ -718,6 +737,11 @@ class LioGnssPoseGraph:
                 huber_m=max(0.1, float(huber_m)),
             )
         )
+        # A verified loop closure tightens the whole graph: never defer it behind
+        # the large-graph optimization stride.
+        if self.aligned and len(self.keyframes) >= 2:
+            self.optimize()
+            self._kfs_since_opt = 0
         return True
 
     def _fit_robust_alignment(self, pairs: Sequence[Keyframe]) -> Tuple[float, np.ndarray, float, float]:

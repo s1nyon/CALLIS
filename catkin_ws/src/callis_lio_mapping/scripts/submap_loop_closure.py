@@ -59,6 +59,12 @@ class LoopClosureConfig:
 
     voxel_m: float = 0.25
     max_points_per_kf: int = 1200
+    # Aggregate ``kf_i +- target_window_kfs`` neighbours into one dense target
+    # submap so an opposite-heading revisit still sees enough of the scene.
+    # ``0`` keeps the legacy single-scan target.
+    target_window_kfs: int = 3
+    # Number of closest spatial pre-gate candidates to verify per query.
+    max_candidates: int = 5
     min_kf_gap: int = 15
     min_time_gap_s: float = 20.0
     search_radius_xy_m: float = 8.0
@@ -339,8 +345,8 @@ def voxel_downsample(
 
     cap = int(max_points)
     if cap > 0 and pts.shape[0] > cap:
-        step = int(math.ceil(pts.shape[0] / float(cap)))
-        pts = pts[::step][:cap]
+        idx = np.linspace(0, pts.shape[0] - 1, cap, dtype=np.int64)
+        pts = pts[idx]
     return np.ascontiguousarray(pts, dtype=np.float64)
 
 
@@ -419,15 +425,25 @@ def register_4dof_icp(
     index = _NearestNeighbourIndex(tgt)
     iterations = max(1, int(max_iters))
     last_rmse = float("inf")
+    # Identify elevated vertical structure points (facades/walls/poles above the
+    # flat ground plane) so horizontal Kabsch is not pinned to the prior by
+    # featureless ground-to-ground nearest neighbours.
+    z_ground = float(np.percentile(src[:, 2], 15))
+    elev_src_mask = src[:, 2] > (z_ground + 0.45)
+    fine_gate = min(corr_gate, 0.65) if iterations >= 6 else corr_gate
+    coarse_iters = iterations // 2
 
     for _iteration in range(iterations):
+        iter_gate = corr_gate if _iteration < coarse_iters else fine_gate
         transformed = _rotate_z(src, dyaw)
         transformed[:, 0] += dx
         transformed[:, 1] += dy
         transformed[:, 2] += dz
 
         distances, nn_idx = index.query(transformed)
-        valid = np.isfinite(distances) & (distances <= corr_gate) & (nn_idx >= 0)
+        valid = np.isfinite(distances) & (distances <= iter_gate) & (nn_idx >= 0)
+        if int(valid.sum()) < 3 and iter_gate < corr_gate:
+            valid = np.isfinite(distances) & (distances <= corr_gate) & (nn_idx >= 0)
         inlier_count = int(valid.sum())
         fitness = float(inlier_count) / float(src.shape[0])
         if inlier_count < 3:
@@ -448,24 +464,38 @@ def register_4dof_icp(
         matched_src = src[valid]
         matched_tgt = tgt[nn_idx[valid]]
 
+        # Solve Z from all matched points (ground constrains Z tightly), and
+        # solve XY + yaw from elevated vertical structures whenever enough
+        # elevated correspondences exist.
+        dz_residual = matched_tgt[:, 2] - matched_src[:, 2]
+        new_dz = float(np.median(dz_residual))
+
+        elev_valid = valid & elev_src_mask
+        if int(elev_valid.sum()) >= 20:
+            xy_src = src[elev_valid]
+            xy_tgt = tgt[nn_idx[elev_valid]]
+            xy_dist = distances[elev_valid]
+        else:
+            xy_src = matched_src
+            xy_tgt = matched_tgt
+            xy_dist = match_dist
+
         # Huber weights from the current residual distribution.  The MAD
         # scale is guarded so exact/very clean synthetic clouds keep unit
         # weights instead of amplifying numerical noise.
-        med = float(np.median(match_dist))
-        mad = float(np.median(np.abs(match_dist - med)))
+        med = float(np.median(xy_dist))
+        mad = float(np.median(np.abs(xy_dist - med)))
         scale = max(1.4826 * mad, 1e-6)
         cutoff = max(float(huber_k) * scale, 1e-6)
-        weights = np.ones_like(match_dist, dtype=np.float64)
-        heavy = match_dist > cutoff
-        weights[heavy] = cutoff / np.maximum(match_dist[heavy], 1e-12)
+        weights = np.ones_like(xy_dist, dtype=np.float64)
+        heavy = xy_dist > cutoff
+        weights[heavy] = cutoff / np.maximum(xy_dist[heavy], 1e-12)
 
         # Horizontal Kabsch uses the original source points and their matched
         # target points, yielding an absolute 4-DoF correction.
         new_dx, new_dy, new_dyaw = _weighted_xy_kabsch(
-            matched_src[:, :2], matched_tgt[:, :2], weights
+            xy_src[:, :2], xy_tgt[:, :2], weights
         )
-        dz_residual = matched_tgt[:, 2] - matched_src[:, 2]
-        new_dz = float(np.median(dz_residual))
 
         step = (
             abs(new_dx - dx)
@@ -477,17 +507,22 @@ def register_4dof_icp(
         dx, dy, dz, dyaw = new_dx, new_dy, new_dz, _wrap_angle(new_dyaw)
         last_rmse = rmse
 
-        if step <= float(convergence_tol) and rmse_change <= float(convergence_tol):
+        if (
+            _iteration >= coarse_iters
+            and step <= float(convergence_tol)
+            and rmse_change <= float(convergence_tol)
+        ):
             converged = True
             break
 
-    # Final evaluation at the returned parameters.
+    # Final evaluation at the returned parameters using the fine gate so
+    # out-of-FOV boundary points beyond 0.65 m do not inflate converged RMSE.
     transformed = _rotate_z(src, dyaw)
     transformed[:, 0] += dx
     transformed[:, 1] += dy
     transformed[:, 2] += dz
     distances, nn_idx = index.query(transformed)
-    valid = np.isfinite(distances) & (distances <= corr_gate) & (nn_idx >= 0)
+    valid = np.isfinite(distances) & (distances <= fine_gate) & (nn_idx >= 0)
     inlier_count = int(valid.sum())
     fitness = float(inlier_count) / float(src.shape[0])
     if inlier_count > 0:
@@ -638,6 +673,72 @@ class SubmapLoopDetector:
             return self._pose_from_entry(poses[kf_id], fallback.p_map, fallback.yaw_map)
         return fallback.p_map.copy(), float(fallback.yaw_map)
 
+    # -- target submap -------------------------------------------------------
+
+    def _build_target_submap(
+        self,
+        kf_i: int,
+        p_i: Any,
+        yaw_i: float,
+        keyframes_poses_dict: Optional[Mapping[int, Any]] = None,
+    ) -> np.ndarray:
+        """Aggregate ``kf_i +- target_window_kfs`` scans into kf_i's frame.
+
+        Each neighbour's local cloud is mapped to the map frame with its
+        resolved pose ``(p_n, yaw_n)`` and then re-expressed in kf_i's
+        heading-aligned planar frame::
+
+            p_in_i = R_z(-yaw_i) @ (R_z(yaw_n) @ p_local + p_n - p_i)
+
+        The union is voxel-downsampled, which both merges overlapping surfaces
+        and caps the result at ``2 * max_points_per_kf`` points.  With a zero
+        window (or when no neighbour keyframe exists) the anchor keyframe's own
+        cloud is returned unchanged, preserving the legacy single-scan target.
+        """
+
+        anchor = self._keyframes.get(int(kf_i))
+        if anchor is None:
+            return np.empty((0, 3), dtype=np.float64)
+
+        cfg = self.config
+        window = max(0, int(cfg.target_window_kfs))
+        if window == 0:
+            return anchor.points
+
+        lo = int(kf_i) - window
+        hi = int(kf_i) + window
+        p_i_vec = np.asarray(p_i, dtype=np.float64).reshape(3).copy()
+        yaw_i_f = float(yaw_i)
+
+        chunks = []
+        for kf_n in range(lo, hi + 1):
+            kf = self._keyframes.get(kf_n)
+            if kf is None or kf.points.shape[0] == 0:
+                continue
+            if kf_n == int(kf_i):
+                p_n, yaw_n = p_i_vec, yaw_i_f
+            else:
+                p_n, yaw_n = self._resolve_pose(
+                    kf_n, keyframes_poses_dict, kf
+                )
+            p_n = np.asarray(p_n, dtype=np.float64).reshape(3)
+            # Compose local -> map -> kf_i heading-aligned frame in one rotation.
+            delta = p_n - p_i_vec
+            pts = _rotate_z(kf.points, float(yaw_n) - yaw_i_f)
+            pts += _rotate_z(delta, -yaw_i_f)
+            chunks.append(pts)
+
+        if not chunks:
+            return anchor.points
+        if len(chunks) == 1:
+            # Window contains only the anchor: identical to the legacy target.
+            return anchor.points
+
+        merged = np.vstack(chunks)
+        cap = int(cfg.max_points_per_kf) * 4
+        cap = max(1, cap) if int(cfg.max_points_per_kf) > 0 else 0
+        return voxel_downsample(merged, voxel_m=cfg.voxel_m, max_points=cap)
+
     # -- detection -----------------------------------------------------------
 
     def detect_loop(
@@ -665,7 +766,7 @@ class SubmapLoopDetector:
         radius = max(0.0, float(cfg.search_radius_xy_m))
         max_z = max(0.0, float(cfg.max_z_diff_m))
 
-        best: Optional[Tuple[float, _Keyframe, np.ndarray, float]] = None
+        candidates = []
         for kf_i, candidate in self._keyframes.items():
             if kf_i >= kf_j:
                 continue
@@ -684,74 +785,95 @@ class SubmapLoopDetector:
             if candidate.points.shape[0] < 3 or current.points.shape[0] < 3:
                 continue
 
-            if best is None or dist_xy < best[0]:
-                best = (dist_xy, candidate, p_i, yaw_i)
+            candidates.append((dist_xy, candidate, p_i, yaw_i))
 
-        if best is None:
+        if not candidates:
             return None
 
-        _dist, candidate, p_i, yaw_i = best
-        dyaw_prior = _wrap_angle(yaw_j - yaw_i)
-        dp_world_xy = np.array(
-            [p_j[0] - p_i[0], p_j[1] - p_i[1], p_j[2] - p_i[2]], dtype=np.float64
-        )
-        # Relative prior expressed in kf_i's heading-aligned frame.
-        dp_in_i = _rotate_z(dp_world_xy, -yaw_i)
-        src_in_i = _rotate_z(current.points, dyaw_prior)
-        src_in_i += dp_in_i
+        # Verify the closest spatial candidates first; a nearby opposite-heading
+        # revisit usually wins on the first try, while the extra candidates
+        # avoid a single unlucky ICP initialisation destroying the loop.
+        candidates.sort(key=lambda item: item[0])
+        max_candidates = max(1, int(cfg.max_candidates))
+        best_rejected: Optional[LoopClosureResult] = None
 
-        icp = register_4dof_icp(
-            src_in_i,
-            candidate.points,
-            max_corresp_m=cfg.icp_max_corresp_m,
-            max_iters=cfg.icp_max_iters,
-        )
+        for _dist, candidate, p_i, yaw_i in candidates[:max_candidates]:
+            dyaw_prior = _wrap_angle(yaw_j - yaw_i)
+            dp_world_xy = np.array(
+                [p_j[0] - p_i[0], p_j[1] - p_i[1], p_j[2] - p_i[2]],
+                dtype=np.float64,
+            )
+            # Relative prior expressed in kf_i's heading-aligned frame.
+            dp_in_i = _rotate_z(dp_world_xy, -yaw_i)
+            src_in_i = _rotate_z(current.points, dyaw_prior)
+            src_in_i += dp_in_i
 
-        dx = float(icp["dx"])
-        dy = float(icp["dy"])
-        dz = float(icp["dz"])
-        dyaw_corr = _wrap_angle(icp["dyaw"])
-        # Undo the ICP correction in the relative-pose composition:
-        # corrected p_j-p_i = R(dyaw_corr) @ prior + t_corr.
-        rel_dp = _rotate_z(dp_in_i, dyaw_corr)
-        rel_dp[0] += dx
-        rel_dp[1] += dy
-        rel_dp[2] += dz
-        rel_dyaw = _wrap_angle(dyaw_prior + dyaw_corr)
+            target = self._build_target_submap(
+                candidate.kf_id, p_i, yaw_i, keyframes_poses_dict
+            )
+            if target.shape[0] < 3:
+                continue
 
-        corr_xy = float(math.hypot(dx, dy))
-        corr_z = abs(dz)
-        corr_yaw = abs(dyaw_corr)
-        fitness = float(icp["fitness"])
-        rmse = float(icp["rmse_m"])
-        eigen_ratio = float(icp["xy_eigen_ratio"])
+            icp = register_4dof_icp(
+                src_in_i,
+                target,
+                max_corresp_m=cfg.icp_max_corresp_m,
+                max_iters=cfg.icp_max_iters,
+            )
 
-        reject_reason = ""
-        if fitness < float(cfg.min_inlier_ratio):
-            reject_reason = "low_inlier_ratio"
-        elif not math.isfinite(rmse) or rmse > float(cfg.max_inlier_rmse_m):
-            reject_reason = "high_inlier_rmse"
-        elif corr_xy > float(cfg.max_corr_xy_m):
-            reject_reason = "xy_correction_too_large"
-        elif corr_z > float(cfg.max_corr_z_m):
-            reject_reason = "z_correction_too_large"
-        elif corr_yaw > math.radians(float(cfg.max_corr_yaw_deg)):
-            reject_reason = "yaw_correction_too_large"
-        elif eigen_ratio < float(cfg.min_xy_eigen_ratio):
-            reject_reason = "degenerate_xy_geometry"
+            dx = float(icp["dx"])
+            dy = float(icp["dy"])
+            dz = float(icp["dz"])
+            dyaw_corr = _wrap_angle(icp["dyaw"])
+            # Undo the ICP correction in the relative-pose composition:
+            # corrected p_j-p_i = R(dyaw_corr) @ prior + t_corr.
+            rel_dp = _rotate_z(dp_in_i, dyaw_corr)
+            rel_dp[0] += dx
+            rel_dp[1] += dy
+            rel_dp[2] += dz
+            rel_dyaw = _wrap_angle(dyaw_prior + dyaw_corr)
 
-        result = LoopClosureResult(
-            kf_i=int(candidate.kf_id),
-            kf_j=kf_j,
-            rel_dp_in_i_frame=rel_dp,
-            rel_dyaw_rad=rel_dyaw,
-            fitness=fitness,
-            rmse_m=rmse,
-            accepted=(reject_reason == ""),
-            reject_reason=reject_reason,
-        )
-        self.last_result = result
-        return result
+            corr_xy = float(math.hypot(dx, dy))
+            corr_z = abs(dz)
+            corr_yaw = abs(dyaw_corr)
+            fitness = float(icp["fitness"])
+            rmse = float(icp["rmse_m"])
+            eigen_ratio = float(icp["xy_eigen_ratio"])
+
+            reject_reason = ""
+            if fitness < float(cfg.min_inlier_ratio):
+                reject_reason = "low_inlier_ratio"
+            elif not math.isfinite(rmse) or rmse > float(cfg.max_inlier_rmse_m):
+                reject_reason = "high_inlier_rmse"
+            elif corr_xy > float(cfg.max_corr_xy_m):
+                reject_reason = "xy_correction_too_large"
+            elif corr_z > float(cfg.max_corr_z_m):
+                reject_reason = "z_correction_too_large"
+            elif corr_yaw > math.radians(float(cfg.max_corr_yaw_deg)):
+                reject_reason = "yaw_correction_too_large"
+            elif eigen_ratio < float(cfg.min_xy_eigen_ratio):
+                reject_reason = "degenerate_xy_geometry"
+
+            result = LoopClosureResult(
+                kf_i=int(candidate.kf_id),
+                kf_j=kf_j,
+                rel_dp_in_i_frame=rel_dp,
+                rel_dyaw_rad=rel_dyaw,
+                fitness=fitness,
+                rmse_m=rmse,
+                accepted=(reject_reason == ""),
+                reject_reason=reject_reason,
+            )
+            if result.accepted:
+                self.last_result = result
+                return result
+            # Keep the strongest rejection so callers/diagnostics still get a
+            # meaningful edge when every verified candidate fails a gate.
+            if best_rejected is None or result.fitness > best_rejected.fitness:
+                best_rejected = result
+
+        self.last_result = best_rejected
+        return best_rejected
 
 
 __all__ = [
