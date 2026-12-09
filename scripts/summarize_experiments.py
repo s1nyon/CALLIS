@@ -44,21 +44,214 @@ def find_report(run_dir: Path) -> Optional[Path]:
     return md_files[0] if md_files else None
 
 
+def load_optional_json(path: Path) -> dict:
+    """Load an optional JSON sidecar; malformed/missing files are ignored."""
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def coerce_bool(value: object) -> Optional[bool]:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in {"true", "1", "yes", "y", "pass", "passed", "ok"}:
+            return True
+        if text in {"false", "0", "no", "n", "fail", "failed"}:
+            return False
+    return None
+
+
+def lookup_manifest(manifest: dict, *keys: str) -> object:
+    """Look up a field in manifest metrics first, then at manifest top level."""
+    metrics = manifest.get("metrics")
+    if isinstance(metrics, dict):
+        for key in keys:
+            if key in metrics and metrics[key] is not None:
+                return metrics[key]
+    for key in keys:
+        if key in manifest and manifest[key] is not None:
+            return manifest[key]
+    return None
+
+
+def normalize_localization(value: object) -> Optional[str]:
+    if value is None:
+        return None
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    if text in {"reg", "regression", "reg_localization", "lio_reg"}:
+        return "reg"
+    if text in {"gt", "gt_continuous", "ground_truth", "groundtruth", "truth", "continuous_gt"}:
+        return "gt_continuous"
+    return None
+
+
+def series_last(series: object, key: str) -> object:
+    """Read the last value of a telemetry series.
+
+    Supports both ``{"key": [...]}`` (columnar) and ``[{...}, {...}]`` (row)
+    representations used by different SITL loggers.
+    """
+    if isinstance(series, dict):
+        value = series.get(key)
+        if isinstance(value, list):
+            return value[-1] if value else None
+        return value
+    if isinstance(series, list) and series:
+        last = series[-1]
+        if isinstance(last, dict):
+            return last.get(key)
+    return None
+
+
+def has_continuous_correction_log(run_dir: Path) -> bool:
+    for log_path in sorted(run_dir.glob("*.log")):
+        if not log_path.is_file():
+            continue
+        try:
+            with log_path.open("r", encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if re.search(r"continuous_correction\s*=\s*True", line):
+                        return True
+        except OSError:
+            continue
+    return False
+
+
+def safe_ratio(numerator: object, denominator: object) -> Optional[float]:
+    try:
+        num = float(numerator)
+        den = float(denominator)
+    except (TypeError, ValueError):
+        return None
+    if den <= 0:
+        return None
+    return num / den
+
+
+def format_metric_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float):
+        return f"{value:.4f}".rstrip("0").rstrip(".")
+    return str(value)
+
+
+def build_metrics_text(
+    metrics: dict,
+    summary: str,
+    arrived: Optional[bool],
+    loc_xy_rmse_m: object,
+    reg_reject_ratio: object,
+) -> str:
+    # Canonical honesty fields are always rendered explicitly below, so drop
+    # them from the generic prefix to avoid duplicate entries.
+    hidden = {"arrived", "loc_xy_rmse_m", "loc_xy_rmse", "reg_reject_ratio"}
+    parts = [f"{k}={v}" for k, v in list(metrics.items()) if k not in hidden][:4]
+    if arrived is not None:
+        parts.append(f"arrived={'true' if arrived else 'false'}")
+    if loc_xy_rmse_m is not None:
+        parts.append(f"loc_xy_rmse_m={format_metric_value(loc_xy_rmse_m)}")
+    if reg_reject_ratio is not None:
+        parts.append(f"reg_reject_ratio={format_metric_value(reg_reject_ratio)}")
+    if not parts:
+        return summary
+    return ", ".join(parts)
+
+
 def load_run_record(profile: str, run_dir: Path, layout: str) -> dict:
     manifest_path = run_dir / "run_manifest.json"
     manifest: Dict[str, object] = {}
+    manifest_ok = False
     if manifest_path.is_file():
         try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                manifest = loaded
+                manifest_ok = True
         except Exception:
             manifest = {}
+
+    metrics = manifest.get("metrics") if isinstance(manifest.get("metrics"), dict) else {}
 
     run_id = str(manifest.get("run_id") or run_dir.name)
     date_str = str(manifest.get("date") or infer_date(run_dir.name, run_dir))
     world = str(manifest.get("world") or "—")
     summary = str(manifest.get("summary") or "—")
-    metrics = manifest.get("metrics") if isinstance(manifest.get("metrics"), dict) else {}
-    metrics_str = ", ".join(f"{k}={v}" for k, v in list(metrics.items())[:4]) if metrics else "—"
+
+    # Optional sidecars: cross-check nav outcome and localization provenance.
+    ugv_nav = load_optional_json(run_dir / "ugv_nav_summary.json")
+    ugv_loc = ugv_nav.get("localization") if isinstance(ugv_nav.get("localization"), dict) else {}
+    telemetry = load_optional_json(run_dir / "sitl_telemetry.json")
+    loc_series = telemetry.get("loc_series")
+
+    arrived: Optional[bool] = None
+    ugv_status = ugv_nav.get("status")
+    if isinstance(ugv_status, dict) and "arrived" in ugv_status:
+        arrived = coerce_bool(ugv_status.get("arrived"))
+    if arrived is None:
+        arrived = coerce_bool(lookup_manifest(manifest, "arrived", "ugv_arrived", "success"))
+    if arrived is None:
+        p1 = coerce_bool(lookup_manifest(manifest, "phase1_arrived"))
+        p2 = coerce_bool(lookup_manifest(manifest, "phase2_arrived"))
+        if p1 is not None or p2 is not None:
+            arrived = (p1 is not False) and (p2 is not False)
+    if arrived is None:
+        st = lookup_manifest(manifest, "ugv_state", "state")
+        if isinstance(st, str) and st.strip():
+            arrived = st.strip().upper() == "ARRIVED"
+
+    manifest_localization = lookup_manifest(manifest, "ugv_localization", "localization")
+    if loc_series:
+        # A registration localization series is authoritative evidence.
+        ugv_localization = "reg"
+    else:
+        ugv_localization = normalize_localization(
+            manifest_localization or ugv_loc.get("localization_mode")
+        )
+        if ugv_localization is None and has_continuous_correction_log(run_dir):
+            ugv_localization = "gt_continuous"
+
+    loc_xy_rmse_m = lookup_manifest(manifest, "loc_xy_rmse_m", "loc_xy_rmse")
+    if loc_xy_rmse_m is None and loc_series:
+        loc_xy_rmse_m = series_last(loc_series, "locked_xy_rmse_m")
+    if loc_xy_rmse_m is None and ugv_loc.get("locked_xy_rmse_m") is not None:
+        loc_xy_rmse_m = ugv_loc.get("locked_xy_rmse_m")
+
+    reg_reject_ratio = lookup_manifest(manifest, "reg_reject_ratio")
+    if reg_reject_ratio is None and loc_series:
+        reg_reject_ratio = series_last(loc_series, "reg_reject_ratio")
+        if reg_reject_ratio is None:
+            reg_reject_ratio = safe_ratio(
+                series_last(loc_series, "reg_rejected"),
+                series_last(loc_series, "reg_attempts"),
+            )
+    if reg_reject_ratio is None and ugv_loc.get("reg_reject_ratio") is not None:
+        reg_reject_ratio = ugv_loc.get("reg_reject_ratio")
+    if reg_reject_ratio is None:
+        reg_reject_ratio = safe_ratio(
+            lookup_manifest(manifest, "reg_rejected"),
+            lookup_manifest(manifest, "reg_attempts"),
+        )
+
+    git_dirty = coerce_bool(lookup_manifest(manifest, "git_dirty")) is True
+
+    metrics_str = build_metrics_text(
+        metrics,
+        summary,
+        arrived,
+        loc_xy_rmse_m,
+        reg_reject_ratio,
+    )
 
     report_rel = manifest.get("report")
     if isinstance(report_rel, str) and (run_dir / report_rel).is_file():
@@ -78,10 +271,17 @@ def load_run_record(profile: str, run_dir: Path, layout: str) -> dict:
         "world": world,
         "summary": summary,
         "metrics": metrics_str,
+        "metrics_raw": metrics,
+        "arrived": arrived,
+        "ugv_localization": ugv_localization,
+        "loc_xy_rmse_m": loc_xy_rmse_m,
+        "reg_reject_ratio": reg_reject_ratio,
+        "git_dirty": git_dirty,
         "report": report_path.relative_to(REPO_ROOT).as_posix() if report_path else None,
         "img_count": img_count,
         "bag_count": bag_count,
         "has_manifest": manifest_path.is_file(),
+        "manifest_ok": manifest_ok,
     }
 
 
@@ -109,19 +309,43 @@ def scan_runs(sitl_dir: Path) -> Tuple[List[dict], List[dict]]:
     return high_alt, low_alt
 
 
+def render_status_cell(row: dict) -> str:
+    """Render explicit honesty badges for arrival, localization, and dirtiness."""
+    has_manifest = bool(row.get("has_manifest"))
+    manifest_ok = bool(row.get("manifest_ok", has_manifest))
+    tags: List[str] = []
+    if not has_manifest or not manifest_ok:
+        tags.append("NO_MANIFEST")
+    if row.get("arrived") is True:
+        tags.append("PASS")
+    elif row.get("arrived") is False:
+        tags.append("FAIL(未到达)")
+    elif not tags:
+        tags.append("—")
+
+    localization = row.get("ugv_localization")
+    if localization == "reg":
+        tags.append("reg")
+    elif localization == "gt_continuous":
+        tags.append("gt(真值)")
+    if row.get("git_dirty") is True:
+        tags.append("DIRTY")
+    return " / ".join(tags)
+
+
 def render_table(rows: List[dict]) -> str:
     if not rows:
         return "_暂无实验记录。_\n"
     lines = [
-        "| 日期 | Run ID | 归档类型 | 关键指标 / 摘要 | 报告 | 图片/Bag |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| 日期 | Run ID | 状态 / 定位 | 归档类型 | 关键指标 / 摘要 | 报告 | 图片/Bag |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
-        info = r["metrics"] if r["metrics"] != "—" else r["summary"]
-        report_cell = f"[报告](../{r['report']})" if r["report"] else "—"
-        tag = "标准" if r["has_manifest"] else ("分域" if r["layout"] == "structured" else "历史")
+        info = r.get("metrics") or r.get("summary") or "—"
+        report_cell = f"[报告](../{r['report']})" if r.get("report") else "—"
+        tag = "标准" if r.get("has_manifest") else ("分域" if r.get("layout") == "structured" else "历史")
         lines.append(
-            f"| {r['date']} | `{r['run_id']}` | {tag} | {info} | {report_cell} | {r['img_count']} img / {r['bag_count']} bag |"
+            f"| {r.get('date', '—')} | `{r.get('run_id', '—')}` | {render_status_cell(r)} | {tag} | {info} | {report_cell} | {r.get('img_count', 0)} img / {r.get('bag_count', 0)} bag |"
         )
     return "\n".join(lines) + "\n"
 

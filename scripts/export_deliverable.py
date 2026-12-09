@@ -48,6 +48,24 @@ def git_short_commit() -> str:
         return "unknown"
 
 
+def git_is_dirty() -> bool:
+    """Return True when the working tree has uncommitted changes.
+
+    Missing git, a non-repository checkout, or any subprocess failure is treated
+    as "not dirty" so exports remain usable in source tarballs / CI sandboxes.
+    """
+    try:
+        out = subprocess.check_output(
+            ["git", "status", "--porcelain"],
+            cwd=str(REPO_ROOT),
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        return bool(out.strip())
+    except Exception:
+        return False
+
+
 def matches_any(rel_posix: str, patterns: Sequence[str]) -> str | None:
     for pattern in patterns:
         if fnmatch.fnmatch(rel_posix, pattern):
@@ -116,6 +134,7 @@ def build_manifest(
     files: Sequence[Path],
     forbidden_patterns: Sequence[str],
     compute_hashes: bool,
+    git_dirty: bool = False,
 ) -> dict:
     entries = []
     total_bytes = 0
@@ -132,6 +151,7 @@ def build_manifest(
         "profile": profile,
         "description": description,
         "git_commit": git_short_commit(),
+        "git_dirty": git_dirty,
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "file_count": len(entries),
         "total_bytes": total_bytes,
@@ -182,9 +202,22 @@ def main() -> int:
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "deliverables", help="Output directory")
     parser.add_argument("--format", choices=["tar.gz", "dir"], default="tar.gz", help="Export format")
     parser.add_argument("--dry-run", action="store_true", help="Audit and report without writing archive")
+    parser.add_argument(
+        "--strict-clean",
+        action="store_true",
+        help="Abort with exit code 2 when the working tree has uncommitted changes",
+    )
     args = parser.parse_args()
 
     try:
+        is_dirty = git_is_dirty()
+        if args.strict_clean and is_dirty:
+            print(
+                "[FAIL] Working tree is dirty (uncommitted changes present); --strict-clean requires a clean tree.",
+                file=sys.stderr,
+            )
+            return 2
+
         profile = normalize_profile(args.profile)
         config_path = DELIVERABLE_CONFIG_DIR / f"{profile}.yaml"
         if not config_path.is_file():
@@ -211,14 +244,18 @@ def main() -> int:
             files=files,
             forbidden_patterns=forbidden_patterns,
             compute_hashes=not args.dry_run,
+            git_dirty=is_dirty,
         )
 
         date_tag = datetime.now().strftime("%Y%m%d")
-        bundle_name = f"{prefix}-{date_tag}-{manifest['git_commit']}"
+        dirty_suffix = "-dirty" if is_dirty else ""
+        bundle_name = f"{prefix}-{date_tag}-{manifest['git_commit']}{dirty_suffix}"
         size_mb = manifest["total_bytes"] / (1024.0 * 1024.0)
 
         print(f"[OK] Profile: {profile} ({description})")
         print(f"     Files: {manifest['file_count']} | Size: {size_mb:.2f} MiB | Anti-leak rules checked: {len(forbidden_patterns)}")
+        if is_dirty:
+            print("[WARN] Working tree is dirty (uncommitted changes present); bundle tagged -dirty.")
         if missing:
             print(f"     Note: {len(missing)} optional/missing include paths skipped: {', '.join(missing)}")
 
