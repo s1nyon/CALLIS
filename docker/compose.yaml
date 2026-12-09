@@ -19,6 +19,7 @@ services:
       XAUTHORITY: /tmp/.Xauthority
       QT_X11_NO_MITSHM: "1"
       NVIDIA_DRIVER_CAPABILITIES: "all"
+      DISABLE_ROS1_EOL_WARNINGS: "1"
     volumes:
       - ..:/workspace
       - /tmp/.X11-unix:/tmp/.X11-unix

@@ -263,10 +263,11 @@ exec docker compose "${compose_files[@]}" \
 
     mkdir -p "$ROS_LOG_DIR"
     cd /workspace/catkin_ws
-    if [[ ! -f devel/setup.bash || ! -f devel/lib/liblivox_laser_simulation.so || ! -f devel/lib/callis_semantic_fusion_3d/aerial_semantic_fusion_node ]]; then
+    if [[ ! -f devel/setup.bash || ! -f devel/lib/liblivox_laser_simulation.so || ! -f devel/lib/callis_semantic_fusion_3d/aerial_semantic_fusion_node || ! -f devel/lib/libcallis_rviz_plugins.so ]]; then
       catkin_make -j2 -l2
     fi
     source devel/setup.bash
+    export DISABLE_ROS1_EOL_WARNINGS=1
 
     export GAZEBO_PLUGIN_PATH="${GAZEBO_PLUGIN_PATH:-}"
     export GAZEBO_MODEL_PATH="${GAZEBO_MODEL_PATH:-}"

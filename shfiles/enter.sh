@@ -49,6 +49,7 @@ fi
 exec docker exec -it "$target_container" bash -lc '
   set -e
   source /opt/ros/noetic/setup.bash
+  export DISABLE_ROS1_EOL_WARNINGS=1
   source /workspace/catkin_ws/devel/setup.bash
   source /workspace/px4/Tools/simulation/gazebo-classic/setup_gazebo.bash \
     /workspace/px4 /workspace/px4/build/px4_sitl_default

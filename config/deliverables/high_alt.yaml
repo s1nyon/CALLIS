@@ -30,6 +30,7 @@ include_paths:
   - catkin_ws/src/callis_aerial_georef
   - catkin_ws/src/callis_road_segmentation
   - catkin_ws/src/callis_semantic_fusion_3d
+  - catkin_ws/src/callis_rviz_plugins
   - catkin_ws/src/livox_laser_simulation
 
 exclude_globs:

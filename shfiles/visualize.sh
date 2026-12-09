@@ -107,6 +107,7 @@ else
   exit 2
 fi
 export QT_X11_NO_MITSHM=1
+export DISABLE_ROS1_EOL_WARNINGS=1
 export ROS_MASTER_URI="http://127.0.0.1:${ros_port}"
 export ROS_IP=127.0.0.1
 

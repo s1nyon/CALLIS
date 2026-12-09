@@ -51,6 +51,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ENV PATH="/tmp/.local/bin:${PATH}"
+ENV DISABLE_ROS1_EOL_WARNINGS=1
 
 WORKDIR /workspace
 CMD ["bash"]
