@@ -116,6 +116,8 @@ class LioGnssFusionNode:
         self.lock = threading.Lock()
         self._anchor_logged = False
         self._align_logged = False
+        self._last_degraded_state = False
+        self._last_healthy_t_map_cam = np.eye(4, dtype=np.float64)
 
         self.odom_pub = rospy.Publisher("/callis/lio_gnss/odometry", Odometry, queue_size=20)
         self.keyframes_pub = rospy.Publisher(
@@ -273,6 +275,20 @@ class LioGnssFusionNode:
                         poses_dict,
                     )
             kf_payload = self.graph.keyframe_poses_payload() if optimized else None
+            lio_degraded = bool(self.graph.lio_degraded)
+            degraded_changed = lio_degraded != self._last_degraded_state
+            self._last_degraded_state = lio_degraded
+            immediate_stats = self.graph.stats_dict() if degraded_changed else None
+
+        if immediate_stats is not None:
+            self.stats_pub.publish(String(data=json.dumps(immediate_stats, separators=(",", ":"))))
+            if lio_degraded:
+                rospy.logerr(
+                    "LIO-GNSS front-end degraded (%s); publishing immediate failover stats",
+                    immediate_stats.get("lio_degraded_reason"),
+                )
+            else:
+                rospy.loginfo("LIO-GNSS front-end recovered from degradation")
 
         if lc_job is not None:
             try:
@@ -301,10 +317,14 @@ class LioGnssFusionNode:
         odom.twist = msg.twist
         self.odom_pub.publish(odom)
 
-        # Broadcast callis_map -> camera_init TF for RViz & downstream adapters
-        t_map_lidar = make_se3(quat_xyzw_to_rot(q_map), p_map)
-        t_cam_lidar = make_se3(quat_xyzw_to_rot(q_lio), p_lio)
-        t_map_cam = t_map_lidar @ invert_se3(t_cam_lidar)
+        # Broadcast callis_map -> camera_init TF for RViz & downstream adapters.
+        # Freeze T_map_cam during LIO degradation so an exploded raw LIO pose never
+        # yanks camera_init-framed displays or transforms.
+        if not lio_degraded:
+            t_map_lidar = make_se3(quat_xyzw_to_rot(q_map), p_map)
+            t_cam_lidar = make_se3(quat_xyzw_to_rot(q_lio), p_lio)
+            self._last_healthy_t_map_cam = t_map_lidar @ invert_se3(t_cam_lidar)
+        t_map_cam = self._last_healthy_t_map_cam
         q_mc = rot_to_quat_xyzw(t_map_cam[:3, :3])
         tf_msg = TransformStamped()
         tf_msg.header.stamp = stamp

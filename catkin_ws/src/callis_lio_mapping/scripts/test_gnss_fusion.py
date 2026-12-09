@@ -97,6 +97,78 @@ class TestGnssFusionCore(unittest.TestCase):
         self.assertTrue(graph.lio_degraded)
         self.assertIsNotNone(graph.lio_degraded_reason)
 
+    def _make_aligned_graph(self):
+        """Build a small aligned trajectory with exact LIO + GNSS samples."""
+        graph = core.LioGnssPoseGraph(
+            keyframe_dist_m=1.0,
+            keyframe_time_s=0.5,
+            min_align_baseline_m=5.0,
+            min_align_pairs=6,
+        )
+        stamp_ns = 0
+        for i in range(30):
+            stamp_ns = (i + 1) * 500_000_000
+            p_true = np.array([float(i), 0.2 * float(i), 7.0], dtype=np.float64)
+            graph.add_gnss_enu(stamp_ns, p_true)
+            graph.add_lio_odom(stamp_ns, p_true, [0.0, 0.0, 0.0, 1.0])
+        return graph, stamp_ns
+
+    def test_lio_jump_returns_gnss_fallback_not_poison_pose(self) -> None:
+        graph, stamp_ns = self._make_aligned_graph()
+        self.assertTrue(graph.aligned)
+        self.assertIsNotNone(graph._last_healthy_pose)
+        _, healthy_q = graph._last_healthy_pose
+
+        jump_stamp = stamp_ns + 500_000_000
+        fallback_gnss = np.array([29.5, 5.9, 7.1], dtype=np.float64)
+        graph.add_gnss_enu(jump_stamp, fallback_gnss)
+
+        # 0.5 s jump from z=7 m to the historical z=-82.82 m divergence.
+        p_out, q_out, optimized = graph.add_lio_odom(
+            jump_stamp, [29.0, 5.8, -82.82], [0.0, 0.0, 0.0, 1.0]
+        )
+        self.assertTrue(graph.lio_degraded)
+        self.assertFalse(optimized)
+        np.testing.assert_allclose(p_out, fallback_gnss, atol=1e-6)
+        np.testing.assert_allclose(q_out, healthy_q, atol=1e-9)
+        # The diverged t_lio must never be forward-propagated into the output.
+        self.assertGreater(p_out[2], -10.0)
+
+    def test_lio_jump_without_gnss_holds_last_healthy_pose(self) -> None:
+        graph, stamp_ns = self._make_aligned_graph()
+        self.assertTrue(graph.aligned)
+        healthy_p, healthy_q = graph._last_healthy_pose
+
+        # No fresh GNSS within max_gnss_gap_s (0.6 s), so fall back to memory.
+        jump_stamp = stamp_ns + 5_000_000_000
+        p_out, q_out, optimized = graph.add_lio_odom(
+            jump_stamp, [29.0, 5.8, -82.82], [0.0, 0.0, 0.0, 1.0]
+        )
+        self.assertTrue(graph.lio_degraded)
+        self.assertFalse(optimized)
+        np.testing.assert_allclose(p_out, healthy_p, atol=1e-9)
+        np.testing.assert_allclose(q_out, healthy_q, atol=1e-9)
+
+    def test_lio_degeneracy_stays_latched_beyond_ten_seconds(self) -> None:
+        graph, stamp_ns = self._make_aligned_graph()
+        self.assertTrue(graph.aligned)
+
+        # Linger at the diverged z=-82.82 m for 12.5 s while GNSS stays fresh.
+        # A dt-scaled jump threshold (old 25*dt) would wrongly clear the flag
+        # after a few seconds and re-accept the diverged pose.
+        for k in range(1, 26):
+            t_ns = stamp_ns + k * 500_000_000
+            graph.add_gnss_enu(t_ns, np.array([29.0 + 0.01 * k, 5.8, 7.0]))
+            p_out, _, optimized = graph.add_lio_odom(
+                t_ns, [29.0, 5.8, -82.82], [0.0, 0.0, 0.0, 1.0]
+            )
+            self.assertTrue(graph.lio_degraded, f"lio_degraded cleared at +{k * 0.5:.1f} s")
+            self.assertFalse(optimized)
+            self.assertGreater(p_out[2], -10.0)
+
+        self.assertTrue(graph.lio_degraded)
+        self.assertIsNotNone(graph.lio_degraded_reason)
+
     def test_noisy_single_point_gnss_progressive_realign_and_loop_closure(self) -> None:
         t_base_lidar = core.make_se3(
             core.rpy_to_rot(0.0, math.radians(20.0), 0.0),
@@ -162,6 +234,141 @@ class TestGnssFusionCore(unittest.TestCase):
         self.assertLess(rmse_3d, 0.90, f"Noisy single-point GNSS 3D RMSE too high: {rmse_3d:.3f} m")
         self.assertLess(z_std, 0.45, f"Cruise Z std under 2m GNSS noise too high: {z_std:.3f} m")
         self.assertLess(opt["solve_ms"], 150.0, f"Optimizer too slow: {opt['solve_ms']:.1f} ms")
+
+
+    def test_urban_canyon_gnss_outage_and_multipath_stress(self) -> None:
+        """GNSS blackout + heavy multipath stress in a synthetic urban canyon."""
+        lat0, lon0, alt0 = 31.2304, 121.4737, 12.0  # Shanghai-style low-alt datum
+
+        def enu_to_lla(p_enu: np.ndarray) -> tuple[float, float, float]:
+            lat_rad = math.radians(lat0)
+            sin_lat = math.sin(lat_rad)
+            n_rad = core.WGS84_A / math.sqrt(1.0 - core.WGS84_E2 * sin_lat * sin_lat)
+            m_rad = (
+                core.WGS84_A
+                * (1.0 - core.WGS84_E2)
+                / (1.0 - core.WGS84_E2 * sin_lat * sin_lat) ** 1.5
+            )
+            lat = lat0 + math.degrees(float(p_enu[1]) / m_rad)
+            lon = lon0 + math.degrees(float(p_enu[0]) / (n_rad * math.cos(lat_rad)))
+            return lat, lon, alt0 + float(p_enu[2])
+
+        noise_cfg = core.SyntheticGnssNoiseConfig(
+            enabled=True,
+            seed=7,
+            xy_std_m=1.2,
+            outlier_prob=0.15,
+            outlier_std_m=12.0,
+            outage_intervals_s=((10.0, 22.0),),
+        )
+        graph = core.LioGnssPoseGraph(
+            keyframe_dist_m=1.0,
+            keyframe_time_s=0.5,
+            min_align_baseline_m=5.0,
+            min_align_pairs=6,
+            synthetic_noise=noise_cfg,
+        )
+
+        def route(t_s: float) -> np.ndarray:
+            # L-shaped canyon run at ~1.5 m/s with a corner inside the blackout.
+            if t_s <= 20.0:
+                return np.array([1.5 * t_s, 0.0, 7.0])
+            if t_s <= 40.0:
+                return np.array([30.0, 1.5 * (t_s - 20.0), 7.0])
+            return np.array([30.0 - 1.5 * (t_s - 40.0), 30.0, 7.0])
+
+        # add_gnss_lla anchors the local ENU frame at the first fix, so the
+        # resulting map frame is offset by the first true position.
+        map_origin = route(0.5)
+        n_steps = 90
+        true_yaw_offset = math.radians(10.0)
+        r_true = core.rot_z(true_yaw_offset)
+
+        fused_by_stamp: dict[int, np.ndarray] = {}
+        truth_by_stamp: dict[int, np.ndarray] = {}
+        aligned_by_stamp: dict[int, bool] = {}
+        blackout_errors: list[float] = []
+        any_nonfinite = False
+
+        for i in range(n_steps + 1):
+            t_s = (i + 1) * 0.5
+            stamp_ns = int(t_s * 1e9)
+            p_true = route(t_s)
+            lat, lon, alt = enu_to_lla(p_true)
+            graph.add_gnss_lla(stamp_ns, lat, lon, alt)
+
+            drift_level = np.array([0.6, -0.4, 0.3]) * (t_s / 45.0)
+            p_level = r_true.T @ p_true + drift_level
+            t_lio = core.make_se3(r_true.T, p_level)
+            p_out, _, _ = graph.add_lio_odom(
+                stamp_ns, t_lio[:3, 3], core.rot_to_quat_xyzw(t_lio[:3, :3])
+            )
+            fused_by_stamp[stamp_ns] = p_out.copy()
+            truth_by_stamp[stamp_ns] = p_true
+            aligned_by_stamp[stamp_ns] = bool(graph.aligned)
+            if not np.all(np.isfinite(p_out)):
+                any_nonfinite = True
+            rel_s = t_s - 0.5
+            if 10.0 <= rel_s <= 22.0:
+                fused_xy = (p_out + map_origin)[:2]
+                blackout_errors.append(float(np.linalg.norm(fused_xy - p_true[:2])))
+
+        self.assertFalse(any_nonfinite, "Fused pose became non-finite")
+        self.assertGreater(graph.gnss_outage_dropped, 0, "No GNSS fixes were dropped")
+        # The blackout must actually remove fixes from the measurement buffer.
+        self.assertTrue(graph.gnss_buffer)
+        self.assertIsNotNone(graph._first_gnss_stamp_ns)
+        for stamp_ns, *_ in graph.gnss_buffer:
+            rel_s = (stamp_ns - graph._first_gnss_stamp_ns) * 1e-9
+            self.assertFalse(
+                10.0 <= rel_s <= 22.0, f"Outage fix leaked into buffer at rel={rel_s:.2f}s"
+            )
+
+        # The LIO-only dead-reckoning through the 12 s outage must stay bounded.
+        self.assertTrue(blackout_errors, "Blackout window was never exercised")
+        max_blackout_err = max(blackout_errors)
+        self.assertLess(
+            max_blackout_err, 2.0, f"Fused XY error in blackout too high: {max_blackout_err:.2f} m"
+        )
+
+        # Raw single-point GNSS (multipath included) versus fused, post-alignment.
+        anchor = map_origin
+        raw_sq: list[float] = []
+        for stamp_ns, enu, _, _ in graph.gnss_buffer:
+            raw_xy = np.asarray(enu, dtype=np.float64)[:2] + anchor[:2]
+            raw_sq.append(float(np.sum((raw_xy - truth_by_stamp[stamp_ns][:2]) ** 2)))
+        raw_rmse = float(np.sqrt(np.mean(raw_sq))) if raw_sq else 0.0
+
+        fused_sq: list[float] = []
+        for stamp_ns, p_out in fused_by_stamp.items():
+            if aligned_by_stamp[stamp_ns]:
+                fused_xy = (p_out + map_origin)[:2]
+                fused_sq.append(float(np.sum((fused_xy - truth_by_stamp[stamp_ns][:2]) ** 2)))
+        self.assertGreater(len(fused_sq), 40, "Too few aligned fused samples")
+        fused_rmse = float(np.sqrt(np.mean(fused_sq)))
+
+        fused_max = max(
+            np.linalg.norm(fused_by_stamp[s][:2] + map_origin[:2] - truth_by_stamp[s][:2])
+            for s in fused_by_stamp
+            if aligned_by_stamp[s]
+        )
+        raw_max = max(raw_sq) ** 0.5
+
+        self.assertGreater(graph.gnss_rejected, 0, "Multipath outliers were never gated")
+        self.assertGreater(raw_max, 15.0, "Test did not inject real multipath spikes")
+        # Spikes that survived the noise generator are either gated or damped by
+        # the Huber robust kernel: the fused error never inherits their magnitude.
+        self.assertLess(fused_max, 3.0, f"Multipath spike leaked into fuse: {fused_max:.2f} m")
+        self.assertLess(fused_rmse, 1.3, f"Fused XY RMSE too high: {fused_rmse:.3f} m")
+        self.assertLess(
+            fused_rmse,
+            0.25 * raw_rmse,
+            f"Fused RMSE {fused_rmse:.3f} m not significantly below raw {raw_rmse:.3f} m",
+        )
+
+        stats = graph.stats_dict()
+        self.assertEqual(stats["gnss_outage_dropped"], graph.gnss_outage_dropped)
+        self.assertTrue(stats["synthetic_noise_enabled"])
 
 
 if __name__ == "__main__":

@@ -116,14 +116,41 @@ def load_t_base_lidar(sensor_frames_path: str, lidar_install: str) -> np.ndarray
 class SuperTransformCore:
     """Computes T_map_base and T_map_camera_init cleanly for SUPER ROG-Map."""
 
-    def __init__(self, t_base_lidar: np.ndarray, gnss_fusion: bool = True) -> None:
+    def __init__(
+        self,
+        t_base_lidar: np.ndarray,
+        gnss_fusion: bool = True,
+        max_abs_z_m: float = 80.0,
+        max_abs_xy_m: float = 2000.0,
+    ) -> None:
         self.t_base_lidar = np.asarray(t_base_lidar, dtype=np.float64).copy()
         self.t_lidar_base = invert_se3(self.t_base_lidar)
         self.gnss_fusion = bool(gnss_fusion)
+        self.max_abs_z_m = float(max_abs_z_m)
+        self.max_abs_xy_m = float(max_abs_xy_m)
+        self.lio_degraded = False
         self.latest_raw_lio: Optional[np.ndarray] = None
         self.latest_t_map_cam: np.ndarray = self.t_base_lidar.copy()
 
+    def set_lio_degraded(self, degraded: bool) -> None:
+        """Mark FAST-LIO as diverged; stop trusting raw LIO for map alignment."""
+        self.lio_degraded = bool(degraded)
+
+    def _is_pose_sane(self, p: Sequence[float]) -> bool:
+        """Reject non-finite or grossly out-of-range LIO poses."""
+        try:
+            xyz = np.asarray(p, dtype=np.float64).reshape(3)
+        except (TypeError, ValueError):
+            return False
+        if not np.isfinite(xyz).all():
+            return False
+        if abs(float(xyz[2])) > self.max_abs_z_m:
+            return False
+        return math.hypot(float(xyz[0]), float(xyz[1])) <= self.max_abs_xy_m
+
     def on_raw_lio(self, p: Sequence[float], q_xyzw: Sequence[float]) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        if self.lio_degraded or not self._is_pose_sane(p):
+            return None
         t_cam_lidar = make_se3(quat_xyzw_to_rot(q_xyzw), p)
         self.latest_raw_lio = t_cam_lidar
         if self.gnss_fusion:
@@ -134,9 +161,13 @@ class SuperTransformCore:
         t_map_base = t_map_lidar @ self.t_lidar_base
         return t_map_base[:3, 3].copy(), rot_to_quat_xyzw(t_map_base[:3, :3])
 
-    def on_fused_odom(self, p: Sequence[float], q_xyzw: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
+    def on_fused_odom(
+        self, p: Sequence[float], q_xyzw: Sequence[float]
+    ) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        if not self._is_pose_sane(p):
+            return None
         t_map_lidar = make_se3(quat_xyzw_to_rot(q_xyzw), p)
-        if self.latest_raw_lio is not None:
+        if not self.lio_degraded and self.latest_raw_lio is not None:
             self.latest_t_map_cam = t_map_lidar @ invert_se3(self.latest_raw_lio)
         t_map_base = t_map_lidar @ self.t_lidar_base
         return t_map_base[:3, 3].copy(), rot_to_quat_xyzw(t_map_base[:3, :3])
@@ -153,6 +184,7 @@ def _run_ros_node() -> None:
     import rospy
     from nav_msgs.msg import Odometry
     from sensor_msgs.msg import PointCloud2, PointField
+    from std_msgs.msg import String
 
     rospy.init_node("callis_super_adapter", anonymous=False)
     gnss_fusion = bool(rospy.get_param("~gnss_fusion", True))
@@ -162,6 +194,7 @@ def _run_ros_node() -> None:
     cloud_in_topic = str(rospy.get_param("~cloud_in_topic", "/cloud_registered"))
     raw_odom_topic = str(rospy.get_param("~raw_odom_topic", "/Odometry"))
     fused_odom_topic = str(rospy.get_param("~fused_odom_topic", "/callis/lio_gnss/odometry"))
+    lio_stats_topic = str(rospy.get_param("~lio_stats_topic", "/callis/lio_gnss/stats"))
     cloud_out_topic = str(rospy.get_param("~cloud_out_topic", "/callis/super/cloud"))
     odom_out_topic = str(rospy.get_param("~odom_out_topic", "/callis/super/odom"))
 
@@ -199,8 +232,30 @@ def _run_ros_node() -> None:
         pos = msg.pose.pose.position
         ori = msg.pose.pose.orientation
         with lock:
-            p_base, q_base = core.on_fused_odom([pos.x, pos.y, pos.z], [ori.x, ori.y, ori.z, ori.w])
-        publish_odom(msg.header.stamp, p_base, q_base, msg.twist)
+            res = core.on_fused_odom([pos.x, pos.y, pos.z], [ori.x, ori.y, ori.z, ori.w])
+        if res is None:
+            rospy.logwarn_throttle(5.0, "SUPER adapter: fused odom pose rejected (non-finite or out of bounds)")
+            return
+        publish_odom(msg.header.stamp, res[0], res[1], msg.twist)
+
+    def lio_stats_cb(msg: String) -> None:
+        try:
+            payload = json.loads(msg.data)
+        except (TypeError, ValueError):
+            rospy.logwarn_throttle(5.0, "SUPER adapter: invalid LIO stats JSON on %s", lio_stats_topic)
+            return
+        if not isinstance(payload, dict):
+            return
+        degraded = bool(payload.get("lio_degraded", False))
+        with lock:
+            changed = degraded != core.lio_degraded
+            core.set_lio_degraded(degraded)
+        if not changed:
+            return
+        if degraded:
+            rospy.logwarn("SUPER adapter: LIO degraded, stopping cloud/transform updates")
+        else:
+            rospy.loginfo("SUPER adapter: LIO recovered, resuming cloud/transform updates")
 
     fields_xyz = [
         PointField(name="x", offset=0, datatype=PointField.FLOAT32, count=1),
@@ -209,6 +264,16 @@ def _run_ros_node() -> None:
     ]
 
     def cloud_cb(msg: PointCloud2) -> None:
+        with lock:
+            degraded = core.lio_degraded
+        if degraded:
+            rospy.logwarn_throttle(
+                5.0,
+                "SUPER adapter: LIO degraded, skip publishing %s to %s",
+                cloud_in_topic,
+                cloud_out_topic,
+            )
+            return
         count = int(msg.width) * int(msg.height)
         if count <= 0 or msg.point_step < 12 or not msg.data:
             return
@@ -252,10 +317,12 @@ def _run_ros_node() -> None:
     rospy.Subscriber(raw_odom_topic, Odometry, raw_odom_cb, queue_size=20, tcp_nodelay=True)
     if gnss_fusion:
         rospy.Subscriber(fused_odom_topic, Odometry, fused_odom_cb, queue_size=20, tcp_nodelay=True)
+    rospy.Subscriber(lio_stats_topic, String, lio_stats_cb, queue_size=10, tcp_nodelay=True)
     rospy.Subscriber(cloud_in_topic, PointCloud2, cloud_cb, queue_size=4, buff_size=2**23, tcp_nodelay=True)
     rospy.loginfo(
-        "SUPER adapter ready: gnss_fusion=%s, out=(%s, %s) in %s",
+        "SUPER adapter ready: gnss_fusion=%s, lio_stats=%s, out=(%s, %s) in %s",
         gnss_fusion,
+        lio_stats_topic,
         cloud_out_topic,
         odom_out_topic,
         map_frame,

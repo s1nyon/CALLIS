@@ -3,7 +3,7 @@ fsm:
   timer_en: true
   click_goal_en: true
   click_yaw_en: true
-  replan_rate: 10.0
+  replan_rate: 12.0
   click_height: -10.0
   cmd_topic: "/callis/super/pos_cmd"
   mpc_cmd_topic: "/callis/super/poly_traj"
@@ -79,13 +79,13 @@ super_planner:
   replan_forward_dt: 0.12
   corridor_bound_dis: 1.2
   corridor_line_max_length: 1.5
-  planning_horizon: 8.5
-  receding_dis: 4.5
+  planning_horizon: 12.0
+  receding_dis: 6.5
   robot_r: 0.35
   iris_iter_num: 2
   yaw_mode: 1
   mpc_horizon: 15
-  yaw_dot_max: 1.2
+  yaw_dot_max: 2.0
 
 traj_opt:
   switch:
@@ -99,10 +99,10 @@ traj_opt:
     cp: 0.001
     v_eps: 0.0001
   boundary:
-    max_vel: 3.0
-    max_acc: 2.5
-    max_jerk: 40.0
-    max_omg: 1.8
+    max_vel: 5.0
+    max_acc: 4.0
+    max_jerk: 50.0
+    max_omg: 2.4
     max_acc_thr: 16.0
     min_acc_thr: 6.0
     penna_margin: 0.05

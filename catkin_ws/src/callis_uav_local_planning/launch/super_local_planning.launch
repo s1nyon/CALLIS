@@ -5,6 +5,7 @@
   <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames_low_alt.json"/>
   <arg name="cruise_altitude" default="7.0"/>
   <arg name="map_frame" default="callis_map"/>
+  <arg name="px4_vision_fusion" default="false"/>
 
   <!-- Transform LIO / GNSS odometry + registered cloud into callis_map for SUPER ROG-Map -->
   <node pkg="callis_uav_local_planning"
@@ -20,6 +21,7 @@
     <param name="fused_odom_topic" value="/callis/lio_gnss/odometry"/>
     <param name="cloud_out_topic" value="/callis/super/cloud"/>
     <param name="odom_out_topic" value="/callis/super/odom"/>
+    <param name="lio_stats_topic" value="/callis/lio_gnss/stats"/>
   </node>
 
   <!-- Bridge SUPER PositionCommand -> PX4 MAVROS offboard setpoints with safe takeoff/hover/landing -->
@@ -32,6 +34,8 @@
     <param name="pos_cmd_topic" value="/callis/super/pos_cmd"/>
     <param name="land_topic" value="/callis/super/land_trigger"/>
     <param name="bridge_state_topic" value="/callis/super/bridge_state"/>
+    <param name="lio_stats_topic" value="/callis/lio_gnss/stats"/>
+    <param name="publish_px4_odometry" value="$(arg px4_vision_fusion)"/>
   </node>
 
   <!-- SUPER 3D receding-horizon obstacle avoidance FSM (built in isolated overlay catkin_ws/.super) -->

@@ -291,6 +291,10 @@ class SyntheticGnssNoiseConfig:
     max_rw_z_m: float = 2.5
     outlier_prob: float = 0.02
     outlier_std_m: float = 12.0
+    # Relative (start_s, end_s) blackout windows measured from the first GNSS
+    # timestamp. Fixes falling inside a window are dropped before they reach
+    # the pose graph, emulating urban-canyon GNSS outages.
+    outage_intervals_s: Tuple[Tuple[float, float], ...] = ()
 
 
 @dataclass
@@ -362,6 +366,8 @@ class LioGnssPoseGraph:
         self._rng = np.random.default_rng(self.noise_cfg.seed)
         self._rw_bias = np.zeros(3, dtype=np.float64)
         self._last_noise_stamp_ns: Optional[int] = None
+        self._first_gnss_stamp_ns: Optional[int] = None
+        self.gnss_outage_dropped: int = 0
 
         self.anchor_lla: Optional[Tuple[float, float, float]] = None
         self.gnss_buffer: List[Tuple[int, np.ndarray, float, float]] = []
@@ -386,6 +392,9 @@ class LioGnssPoseGraph:
         self.lio_degraded: bool = False
         self.lio_degraded_reason: Optional[str] = None
         self._last_lio_pose: Optional[Tuple[int, np.ndarray]] = None
+        # Last pose produced by a non-degraded LIO update, kept as a safe fallback
+        # so a diverged FAST-LIO jump can never leak into the fused output.
+        self._last_healthy_pose: Optional[Tuple[np.ndarray, np.ndarray]] = None
 
     def add_gnss_lla(
         self,
@@ -399,6 +408,16 @@ class LioGnssPoseGraph:
         if not (math.isfinite(lat_deg) and math.isfinite(lon_deg) and math.isfinite(alt_m)):
             self.gnss_rejected += 1
             return None
+        if self.noise_cfg.enabled:
+            if self._first_gnss_stamp_ns is None:
+                self._first_gnss_stamp_ns = int(stamp_ns)
+            rel_s = (int(stamp_ns) - self._first_gnss_stamp_ns) * 1e-9
+            if any(
+                float(start_s) <= rel_s <= float(end_s)
+                for start_s, end_s in self.noise_cfg.outage_intervals_s
+            ):
+                self.gnss_outage_dropped += 1
+                return None
         if self.anchor_lla is None:
             self.anchor_lla = (float(lat_deg), float(lon_deg), float(alt_m))
         enu = lla_to_enu(
@@ -499,6 +518,18 @@ class LioGnssPoseGraph:
         r_map = rot @ t_level[:3, :3]
         return p_map, rot_to_quat_xyzw(r_map)
 
+    def _predict_map_position_from_level(self, p_level: np.ndarray) -> np.ndarray:
+        """Translation-only prediction mirroring :meth:`_predict_current_pose`.
+
+        The degeneracy recovery gate only needs a position, so avoid constructing
+        a full SE(3) from a potentially diverged LIO sample.
+        """
+        p_level = np.asarray(p_level, dtype=np.float64).reshape(3)
+        if not self.keyframes:
+            return rot_z(self.alignment_yaw_rad) @ p_level + self.alignment_trans
+        last = self.keyframes[-1]
+        return last.p_map + rot_z(self.alignment_yaw_rad) @ (p_level - last.t_level[:3, 3])
+
     def _check_lio_degeneracy(self, stamp_ns: int, p_level: np.ndarray) -> bool:
         if not np.all(np.isfinite(p_level)):
             self.lio_degraded = True
@@ -508,18 +539,69 @@ class LioGnssPoseGraph:
             self.lio_degraded = True
             self.lio_degraded_reason = f"out_of_bounds_lio_pose({p_level[0]:.1f},{p_level[1]:.1f},{p_level[2]:.1f})"
             return True
+
+        step_m: Optional[float] = None
         if self._last_lio_pose is not None:
             prev_t, prev_p = self._last_lio_pose
             dt = (stamp_ns - prev_t) * 1e-9
-            if dt > 1e-4:
-                step = float(np.linalg.norm(p_level - prev_p))
-                if step > max(3.5, 25.0 * dt):
-                    self.lio_degraded = True
-                    self.lio_degraded_reason = f"lio_jump({step:.2f}m_in_{dt:.2f}s)"
-                    return True
+            step_m = float(np.linalg.norm(p_level - prev_p))
+            # Upper-cap the allowance: without min(..., 15.0), a multi-second
+            # gap after a jump would accept the same diverged pose as healthy.
+            max_step_m = max(3.5, min(25.0 * max(dt, 0.0), 15.0))
+            if step_m > max_step_m:
+                self.lio_degraded = True
+                self.lio_degraded_reason = f"lio_jump({step_m:.2f}m_in_{max(dt, 0.0):.2f}s)"
+                return True
+
+        if self.lio_degraded:
+            # Once flagged, require the pose to be close to the last healthy LIO
+            # sample and inside the vertical sanity bound before allowing recovery.
+            step_for_gate = 0.0 if step_m is None else float(step_m)
+            if step_for_gate > 5.0 or abs(float(p_level[2])) > 80.0:
+                return True
+            # If we already have a metric alignment and fresh GNSS, the recovered
+            # LIO prediction must also agree with GNSS; otherwise remain degraded.
+            if self.aligned:
+                gnss_match = self._lookup_gnss(stamp_ns)
+                if gnss_match is not None:
+                    cand_enu = np.asarray(gnss_match[0], dtype=np.float64).reshape(3)
+                    if (
+                        np.all(np.isfinite(cand_enu))
+                        and abs(float(cand_enu[2])) < 200.0
+                        and float(np.linalg.norm(cand_enu[:2])) < 2000.0
+                    ):
+                        p_pred = self._predict_map_position_from_level(p_level)
+                        if float(np.linalg.norm(cand_enu - p_pred)) > 6.0:
+                            return True
+
         self.lio_degraded = False
         self.lio_degraded_reason = None
         return False
+
+    def _degraded_fallback_pose(self, stamp_ns: int) -> Tuple[np.ndarray, np.ndarray, bool]:
+        """Safe fused pose under LIO degeneracy; never uses the diverged t_lio."""
+        if self._last_healthy_pose is not None:
+            fallback_p = self._last_healthy_pose[0].copy()
+            fallback_q = self._last_healthy_pose[1].copy()
+        elif self.keyframes:
+            fallback_p = self.keyframes[-1].p_map.copy()
+            fallback_q = self.keyframes[-1].q_map.copy()
+        else:
+            fallback_p = np.zeros(3, dtype=np.float64)
+            fallback_q = np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float64)
+
+        if self.aligned:
+            gnss_match = self._lookup_gnss(stamp_ns)
+            if gnss_match is not None:
+                cand_enu = np.asarray(gnss_match[0], dtype=np.float64).reshape(3)
+                if (
+                    np.all(np.isfinite(cand_enu))
+                    and abs(float(cand_enu[2])) < 200.0
+                    and float(np.linalg.norm(cand_enu[:2])) < 2000.0
+                ):
+                    return cand_enu.copy(), fallback_q.copy(), False
+
+        return fallback_p, fallback_q.copy(), False
 
     def add_lio_odom(
         self,
@@ -533,8 +615,9 @@ class LioGnssPoseGraph:
         t_level = self._level_pose(t_lio)
         p_level = t_level[:3, 3]
         if self._check_lio_degeneracy(stamp_ns, p_level):
-            p_cur, q_cur = self._predict_current_pose(t_lio, t_level)
-            return p_cur, q_cur, False
+            # A diverged t_lio must never reach _predict_current_pose: that is how
+            # the z=-82.82 m poison pose previously leaked into the fused output.
+            return self._degraded_fallback_pose(stamp_ns)
         self._last_lio_pose = (int(stamp_ns), p_level.copy())
 
         need_kf = False
@@ -590,6 +673,7 @@ class LioGnssPoseGraph:
                     optimized = True
 
         p_out, q_out = self._predict_current_pose(t_lio, t_level)
+        self._last_healthy_pose = (p_out.copy(), q_out.copy())
         return p_out, q_out, optimized
 
     def _predict_current_pose(
@@ -1070,6 +1154,7 @@ class LioGnssPoseGraph:
             "gnss_keyframe_count": int(sum(1 for kf in self.keyframes if kf.gnss_enu is not None)),
             "gnss_received": int(self.gnss_received),
             "gnss_rejected": int(self.gnss_rejected),
+            "gnss_outage_dropped": int(self.gnss_outage_dropped),
             "keyframe_count": int(len(self.keyframes)),
             "keyframe_version": int(self.keyframe_version),
             "loop_closure_count": int(len(self.loop_closures)),

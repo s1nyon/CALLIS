@@ -53,3 +53,10 @@ param set-default MIS_TAKEOFF_ALT 7.0
 param set-default COM_DISARM_PRFLT -1
 param set-default NAV_DLL_ACT 0
 param set-default COM_RCL_EXCEPT 4
+
+# Optional single-estimator External Vision (LIO/GNSS) fusion profile:
+# Pair with `px4_vision_fusion:=true` (which publishes healthy `/callis/super/odom`
+# to `/mavros/odometry/out` and `/mavros/vision_pose/pose` and gates on LIO health).
+# On hardware or EV-enabled SITL, enable in PX4 params:
+#   param set EKF2_EV_CTRL 15    # fuse horizontal pos, vertical pos, vel, yaw
+#   param set EKF2_HGT_REF 3     # vision height reference (optional)
