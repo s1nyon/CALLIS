@@ -3,6 +3,7 @@ project(callis_semantic_sandbox)
 
 find_package(catkin REQUIRED)
 
+catkin_python_setup()
 catkin_package()
 
 install(FILES

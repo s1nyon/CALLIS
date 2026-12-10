@@ -3,6 +3,7 @@ project(callis_uav_local_planning)
 
 find_package(catkin REQUIRED)
 
+catkin_python_setup()
 catkin_package()
 
 catkin_install_python(PROGRAMS

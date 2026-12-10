@@ -347,37 +347,11 @@ class _GridAccess:
     ``x_coords/y_coords``，最后使用 ``origin_xy + resolution_m``。
     """
 
-    _LABEL_KEYS = (
-        "labels",
-        "class_grid",
-        "class_map",
-        "semantic_labels",
-        "semantic_grid",
-        "semantic",
-        "label_grid",
-        "category_grid",
-        "categories",
-        "grid",
-    )
-    _COST_KEYS = (
-        "cost",
-        "cost_map",
-        "costs",
-        "traversability_cost",
-        "traversal_cost",
-    )
-    _ROAD_KEYS = ("road_mask", "road", "roads", "is_road")
-    _TRAV_KEYS = (
-        "traversable",
-        "traversable_mask",
-        "passable",
-        "passable_mask",
-        "free_mask",
-        "navigable",
-        "navigable_mask",
-        "walkable",
-    )
-    _UNKNOWN_KEYS = ("unknown_mask", "unknown", "unknown_cells", "unobserved")
+    _LABEL_KEYS = ("semantic_id", "labels")
+    _COST_KEYS = ("cost",)
+    _ROAD_KEYS = ("road_mask",)
+    _TRAV_KEYS = ("traversable",)
+    _UNKNOWN_KEYS = ("unknown_mask", "unknown")
 
     def __init__(self, grid: Any) -> None:
         self.grid = grid

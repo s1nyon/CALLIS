@@ -17,6 +17,7 @@ find_package(catkin REQUIRED COMPONENTS
 
 find_package(Eigen3 REQUIRED)
 
+catkin_python_setup()
 catkin_package(
   INCLUDE_DIRS include
   LIBRARIES callis_semantic_costmap_layer

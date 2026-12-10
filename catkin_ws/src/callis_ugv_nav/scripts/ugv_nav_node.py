@@ -789,72 +789,8 @@ def build_parser() -> argparse.ArgumentParser:
 # ---------------------------------------------------------------------------
 
 
-def _install_grid_compatibility(trav_module: Any) -> None:
-    """给 ``TraversabilityGrid`` 补上协调器/规划器期望的只读别名。
-
-    四个算法模块由不同接口约定独立演进：代价图容器使用 ``cost`` /
-    ``semantic_id`` / ``resolution_m``，而 A* 与协同状态机按
-    ``labels`` / ``semantic_labels`` 读取语义层。这里在运行时挂载只读
-    property 与一个工厂类方法，不修改算法源文件，也不复制算法逻辑。
-    """
-
-    grid_cls = getattr(trav_module, "TraversabilityGrid", None)
-    build_func = getattr(trav_module, "build_traversability_grid", None)
-    if grid_cls is None or not callable(build_func):
-        return
-
-    if not hasattr(grid_cls, "labels"):
-        setattr(
-            grid_cls,
-            "labels",
-            property(lambda self: getattr(self, "semantic_id")),
-        )
-    if not hasattr(grid_cls, "semantic_labels"):
-        setattr(
-            grid_cls,
-            "semantic_labels",
-            property(lambda self: getattr(self, "semantic_id")),
-        )
-    if not hasattr(grid_cls, "origin_xy"):
-        setattr(
-            grid_cls,
-            "origin_xy",
-            property(
-                lambda self: (
-                    float(self.origin_x),
-                    float(self.origin_y),
-                )
-            ),
-        )
-
-    if callable(getattr(grid_cls, "from_semantic_points", None)):
-        return
-
-    config_cls = getattr(trav_module, "TraversabilityConfig", None)
-
-    def _from_semantic_points(
-        cls: Any,
-        xyz: np.ndarray,
-        labels: np.ndarray,
-        config: Any = None,
-        **kwargs: Any,
-    ) -> Any:
-        del cls
-        if config is None:
-            if config_cls is None:
-                raise TypeError("缺少 TraversabilityConfig")
-            config = config_cls()
-        return build_func(xyz, labels, config, **kwargs)
-
-    setattr(
-        grid_cls,
-        "from_semantic_points",
-        classmethod(_from_semantic_points),
-    )
-
-
 def _load_algorithm_modules() -> dict[str, Any]:
-    """延迟导入四个纯 Python 算法模块并安装兼容别名。"""
+    """延迟导入纯 Python 导航与协同算法模块。"""
 
     import air_ground_coordinator as coordinator_module
     import corridor_scout_planner as scout_planner_module
@@ -863,7 +799,6 @@ def _load_algorithm_modules() -> dict[str, Any]:
     import traversability_grid as trav_module
     import ugv_controller as controller_module
 
-    _install_grid_compatibility(trav_module)
     return {
         "traversability": trav_module,
         "planner": planner_module,

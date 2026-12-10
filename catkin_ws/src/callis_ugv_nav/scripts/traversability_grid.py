@@ -263,6 +263,49 @@ class TraversabilityGrid:
 
         return bool(0 <= gx < self.width and 0 <= gy < self.height)
 
+    @property
+    def origin_xy(self) -> Tuple[float, float]:
+        """Canonical ``(origin_x, origin_y)`` world origin tuple."""
+
+        return (float(self.origin_x), float(self.origin_y))
+
+    @property
+    def labels(self) -> np.ndarray:
+        """Read-only alias for ``semantic_id`` (canonical uint8 [H, W])."""
+
+        return self.semantic_id
+
+    @property
+    def semantic_labels(self) -> np.ndarray:
+        """Read-only alias for ``semantic_id`` (canonical uint8 [H, W])."""
+
+        return self.semantic_id
+
+    @property
+    def traversable(self) -> np.ndarray:
+        """Boolean [H, W] mask of non-lethal cells."""
+
+        return np.ascontiguousarray(~np.asarray(self.lethal_mask, dtype=bool))
+
+    @property
+    def unknown(self) -> np.ndarray:
+        """Read-only alias for ``unknown_mask`` (canonical bool [H, W])."""
+
+        return self.unknown_mask
+
+    @classmethod
+    def from_semantic_points(
+        cls,
+        xyz: np.ndarray,
+        labels: np.ndarray,
+        config: Optional["TraversabilityConfig"] = None,
+        **kwargs,
+    ) -> "TraversabilityGrid":
+        """Build a ``TraversabilityGrid`` directly from semantic 3-D points."""
+
+        cfg = TraversabilityConfig() if config is None else config
+        return build_traversability_grid(xyz, labels, cfg, **kwargs)
+
 
 # ---------------------------------------------------------------------------
 # Chamfer distance transform

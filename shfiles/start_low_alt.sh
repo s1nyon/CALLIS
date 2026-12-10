@@ -357,7 +357,7 @@ trap cleanup_host EXIT INT TERM
 
 # Launch host-side GPU semantic segmentation / live 3D fusion / SAM-Road global mission window / VLM active recon / UGV semantic nav
 if [[ "$live_semantic_mapping" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
-  HOST_PY_EXTRA="$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
+  HOST_PY_EXTRA="$REPO_ROOT/catkin_ws/src/callis_core/src:$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
   (
     set +u
     source /opt/ros/noetic/setup.bash

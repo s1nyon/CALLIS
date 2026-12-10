@@ -24,6 +24,7 @@ include_paths:
   - visualization
   - scripts/summarize_experiments.py
   - catkin_ws/src/CMakeLists.txt
+  - catkin_ws/src/callis_core
   - catkin_ws/src/callis_sim
   - catkin_ws/src/callis_satellite_roads
   - catkin_ws/src/callis_uav_survey

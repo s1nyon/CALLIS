@@ -1,0 +1,69 @@
+schema_version: 1
+name: "Callis Semantic Taxonomy v1"
+ignore_id: 255
+
+# Single source of truth for map-facing uint8 semantic IDs across high_alt and low_alt.
+classes:
+  - id: 0
+    key: unknown
+    name_en: Unknown
+    name_zh: 未知
+    color: "#64748B"
+    traversable_prior: unknown
+    trainable: false
+  - id: 1
+    key: road
+    name_en: Road
+    name_zh: 道路
+    color: "#3B82F6"
+    traversable_prior: preferred
+    trainable: true
+  - id: 2
+    key: building
+    name_en: Building
+    name_zh: 建筑物
+    color: "#E9A23B"
+    traversable_prior: lethal
+    trainable: true
+  - id: 3
+    key: vegetation
+    name_en: Vegetation
+    name_zh: 树木与植被
+    color: "#16865D"
+    traversable_prior: lethal
+    trainable: true
+  - id: 4
+    key: grass
+    name_en: Grass
+    name_zh: 草地
+    color: "#8BCB77"
+    traversable_prior: caution
+    trainable: false
+  - id: 5
+    key: sidewalk
+    name_en: Sidewalk
+    name_zh: 人行道
+    color: "#A78BFA"
+    traversable_prior: secondary
+    trainable: true
+  - id: 6
+    key: terrain
+    name_en: Terrain
+    name_zh: 裸露地面
+    color: "#A48365"
+    traversable_prior: moderate
+    trainable: true
+  - id: 7
+    key: vehicle
+    name_en: Vehicle
+    name_zh: 车辆
+    color: "#EF6461"
+    traversable_prior: lethal
+    trainable: true
+  - id: 8
+    key: other
+    name_en: Other
+    name_zh: 其他已观测物体
+    color: "#CBD5E1"
+    traversable_prior: caution
+    trainable: true
