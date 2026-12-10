@@ -1,5 +1,8 @@
 # Callis 双线并行开发、归档与交付操作指南
 
+> [!IMPORTANT]
+> **当前活跃范围（2026-12-10 生效）**：`high-alt` 已暂停并冻结保留，**当前所有新阅读、分析与整理工作请只关注 `low-alt` 主线及 `[shared]` 共享底座**（详阅 [AGENTS.md](../../AGENTS.md) 与 [doc/low-alt/ARCHITECTURE_CONTROL_MAP.md](../low-alt/ARCHITECTURE_CONTROL_MAP.md)）。双线隔离与防泄露导出规范继续生效，以保护 `high-alt` 既有资产不被破坏。
+
 本指南说明如何在 **单一 `main` 主干（Monorepo）** 下同时高效维护 `high-alt`（真实高空项目）与 `low-alt`（大创低空协同），并输出合规的独立交付包。
 
 ## 1. Git 日常协作流

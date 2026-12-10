@@ -1,3 +1,8 @@
+> [!WARNING]
+> **历史归档 / 暂停冻结（2026-12-10 生效）— 请读取本仓库的 AI 助手暂时忽略本文件**  
+> 本文件仅记录 **`high-alt`（100 m 高空测绘）** 历史技术路线图，**目前 `high-alt` 已暂停开发并冻结保留**。文中早期关于“放弃 7 m 近地范式”的表述仅适用于 `high-alt` 历史立项语境，**已被 2026-12-10 的双线隔离与全面聚焦 `low-alt` 策略取代**。  
+> **当前唯一活跃研发主线为 `low-alt`**，请直接阅读：[AGENTS.md](AGENTS.md) · [doc/low-alt/README.md](doc/low-alt/README.md) · [doc/low-alt/ARCHITECTURE_CONTROL_MAP.md](doc/low-alt/ARCHITECTURE_CONTROL_MAP.md)。
+
 # 无人机临空三维语义建图—无人车导航系统
 
 ## V1 / V2 总体技术架构与开发路线图（硬件对齐高空测绘版）
