@@ -51,7 +51,10 @@ evaluator converts a non-finite total cost to ``inf`` instead of propagating
 
 from __future__ import annotations
 
+import ctypes
 import math
+import os
+from pathlib import Path
 import warnings
 from typing import Any, List, Optional, Sequence, Tuple
 
@@ -63,6 +66,56 @@ try:  # SciPy is optional: this module must import and run without it.
 except Exception:  # pragma: no cover - depends on the deployment image
     _sparse = None
     _spsolve = None
+
+
+def _load_cpp_solver_fn() -> Optional[Any]:
+    """Load optional C++17 Eigen SimplicialLDLT solver (libcallis_pose_graph_solver.so)."""
+    candidates = []
+    env_override = os.environ.get("CALLIS_POSE_GRAPH_SOLVER_LIB", "").strip()
+    if env_override:
+        candidates.append(Path(env_override))
+    # Workspace devel/lib location relative to src/callis_lio_mapping/src/callis_lio_mapping/pose_graph_solver.py
+    here = Path(__file__).resolve()
+    for parent_idx in (3, 4):
+        if len(here.parents) > parent_idx:
+            ws = here.parents[parent_idx]
+            candidates.append(ws / "devel" / "lib" / "libcallis_pose_graph_solver.so")
+            candidates.append(ws.parent / "devel" / "lib" / "libcallis_pose_graph_solver.so")
+    candidates.append(Path("libcallis_pose_graph_solver.so"))
+
+    c_dbl_p = ctypes.POINTER(ctypes.c_double)
+    c_i64_p = ctypes.POINTER(ctypes.c_int64)
+    seen = set()
+    for path in candidates:
+        key = str(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        if key != "libcallis_pose_graph_solver.so" and not path.is_file():
+            continue
+        try:
+            lib = ctypes.CDLL(key)
+            fn = lib.callis_solve_pose_graph_4x4
+            fn.argtypes = [
+                ctypes.c_int,
+                c_dbl_p,
+                c_dbl_p,
+                ctypes.c_int,
+                c_i64_p,
+                c_i64_p,
+                c_dbl_p,
+                c_dbl_p,
+                c_dbl_p,
+                c_dbl_p,
+            ]
+            fn.restype = ctypes.c_int
+            return fn
+        except Exception:
+            continue
+    return None
+
+
+_cpp_solve_fn = _load_cpp_solver_fn()
 
 __all__ = [
     "factor_block_tridiagonal_4x4",
@@ -813,6 +866,47 @@ def solve_chain_plus_loops_sparse(
     _require_finite(b, "rhs")
 
     li, lj, h_ij, h_ji = _normalize_loop_blocks(loop_blocks, n)
+
+    if _cpp_solve_fn is not None:
+        try:
+            c_dbl_p = ctypes.POINTER(ctypes.c_double)
+            c_i64_p = ctypes.POINTER(ctypes.c_int64)
+            d_c = np.ascontiguousarray(d, dtype=np.float64)
+            u_c = np.ascontiguousarray(u, dtype=np.float64) if n > 1 else np.empty((0, 4, 4), dtype=np.float64)
+            b_c = np.ascontiguousarray(b, dtype=np.float64)
+            out_x = np.empty(4 * n, dtype=np.float64)
+            n_loops = int(li.size)
+            if n_loops > 0:
+                li_c = np.ascontiguousarray(li, dtype=np.int64)
+                lj_c = np.ascontiguousarray(lj, dtype=np.int64)
+                hij_c = np.ascontiguousarray(h_ij, dtype=np.float64)
+                hji_c = np.ascontiguousarray(h_ji, dtype=np.float64)
+                p_li = li_c.ctypes.data_as(c_i64_p)
+                p_lj = lj_c.ctypes.data_as(c_i64_p)
+                p_hij = hij_c.ctypes.data_as(c_dbl_p)
+                p_hji = hji_c.ctypes.data_as(c_dbl_p)
+            else:
+                p_li = p_lj = ctypes.cast(0, c_i64_p)
+                p_hij = p_hji = ctypes.cast(0, c_dbl_p)
+            p_u = u_c.ctypes.data_as(c_dbl_p) if n > 1 else ctypes.cast(0, c_dbl_p)
+            rc = int(
+                _cpp_solve_fn(
+                    int(n),
+                    d_c.ctypes.data_as(c_dbl_p),
+                    p_u,
+                    n_loops,
+                    p_li,
+                    p_lj,
+                    p_hij,
+                    p_hji,
+                    b_c.ctypes.data_as(c_dbl_p),
+                    out_x.ctypes.data_as(c_dbl_p),
+                )
+            )
+            if rc == 0 and np.all(np.isfinite(out_x)):
+                return out_x
+        except Exception:
+            pass
 
     if _sparse is not None and _spsolve is not None:
         try:

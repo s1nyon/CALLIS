@@ -27,6 +27,7 @@ import math
 import os
 import signal
 import sys
+import tempfile
 import threading
 import time
 from typing import Any, Mapping, Sequence
@@ -51,6 +52,7 @@ for _src_path in (
     if _src_path not in sys.path and os.path.isdir(_src_path):
         sys.path.insert(0, _src_path)
 
+from callis_core.taxonomy import load_taxonomy  # noqa: E402
 from callis_ugv_nav.map_io import (  # noqa: E402
     _atomic_write_csv,
     _atomic_write_text,
@@ -64,6 +66,7 @@ from callis_ugv_nav.map_io import (  # noqa: E402
 )
 from callis_ugv_nav.ros_helpers import (  # noqa: E402
     _as_bool,
+    _msg_attr,
     _occupancy_data,
     _parse_command_text,
     _parse_mission_text,
@@ -74,6 +77,7 @@ from callis_ugv_nav.ros_helpers import (  # noqa: E402
     _uav_pose_from_status,
 )
 
+_DEFAULT_CLASS_COLORS = load_taxonomy().palette_lut(9)
 _DEFAULT_CONFIG_PATH = os.path.join(_PACKAGE_DIR, "config", "ugv_nav.yaml")
 
 

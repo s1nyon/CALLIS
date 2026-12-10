@@ -21,6 +21,7 @@ from callis_ugv_nav.map_io import (
 )
 from callis_ugv_nav.ros_helpers import (
     _as_bool,
+    _msg_attr,
     _occupancy_data,
     _parse_command_text,
     _parse_mission_text,
@@ -46,6 +47,7 @@ __all__ = [
     "_json_safe",
     "_iso_now",
     "_as_bool",
+    "_msg_attr",
     "_quaternion_to_yaw",
     "_pose_xyyaw_from_msg",
     "_parse_mission_text",
