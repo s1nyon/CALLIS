@@ -136,8 +136,8 @@ case "$ugv_lidar" in
 esac
 
 case "$ugv_backend" in
-  move_base|legacy) ;;
-  *) printf 'error: ugv_backend must be move_base or legacy, got %q\n' "$ugv_backend" >&2; exit 2 ;;
+  move_base) ;;
+  *) printf 'error: ugv_backend must be move_base (legacy backend retired), got %q\n' "$ugv_backend" >&2; exit 2 ;;
 esac
 
 case "$ugv_scout" in
@@ -357,7 +357,8 @@ trap cleanup_host EXIT INT TERM
 
 # Launch host-side GPU semantic segmentation / live 3D fusion / SAM-Road global mission window / VLM active recon / UGV semantic nav
 if [[ "$live_semantic_mapping" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
-  HOST_PY_EXTRA="$REPO_ROOT/catkin_ws/src/callis_core/src:$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
+  HOST_WS_SRC_PY="$(printf '%s:' "$REPO_ROOT"/catkin_ws/src/*/src)"
+  HOST_PY_EXTRA="${HOST_WS_SRC_PY}$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
   (
     set +u
     source /opt/ros/noetic/setup.bash
