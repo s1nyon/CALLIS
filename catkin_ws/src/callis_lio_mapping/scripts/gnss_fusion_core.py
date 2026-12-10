@@ -11,10 +11,34 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from pathlib import Path
+import sys
 import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+
+_SCRIPT_DIR = Path(__file__).resolve().parent
+_PACKAGE_SRC = _SCRIPT_DIR.parent / "src"
+_CALLIS_CORE_SRC = _SCRIPT_DIR.parents[1] / "callis_core" / "src"
+for _p in (_PACKAGE_SRC, _CALLIS_CORE_SRC):
+    if _p.is_dir() and str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+from callis_core.geometry import (
+    make_se3 as _core_make_se3,
+    quat_to_rot as _core_quat_to_rot,
+    rot_to_quat as _core_rot_to_quat,
+    rpy_to_rot as _core_rpy_to_rot,
+    se3_inverse as _core_se3_inverse,
+    wrap_angle as _core_wrap_angle,
+)
+from callis_lio_mapping.pose_graph_solver import (
+    assemble_loop_and_gnss_factors as _assemble_loop_and_gnss_factors,
+    eval_pose_graph_cost as _eval_pose_graph_cost,
+    solve_block_tridiagonal_4x4 as _solve_block_tridiagonal_4x4,
+    solve_chain_plus_loops_sparse as _solve_chain_plus_loops_sparse,
+)
 
 try:  # Optional sparse speedup for long-horizon (500+ keyframe) flights
     import scipy.sparse as _sp
@@ -74,54 +98,11 @@ def quat_xyzw_to_rot(q_xyzw: Sequence[float]) -> np.ndarray:
     norm = float(np.linalg.norm(q))
     if not math.isfinite(norm) or norm < 1e-12:
         return np.eye(3, dtype=np.float64)
-    x, y, z, w = q / norm
-    xx, yy, zz = x * x, y * y, z * z
-    xy, xz, yz = x * y, x * z, y * z
-    wx, wy, wz = w * x, w * y, w * z
-    return np.array(
-        [
-            [1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)],
-            [2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)],
-            [2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)],
-        ],
-        dtype=np.float64,
-    )
+    return _core_quat_to_rot(float(q[0]), float(q[1]), float(q[2]), float(q[3]))
 
 
 def rot_to_quat_xyzw(rot: np.ndarray) -> np.ndarray:
-    m = np.asarray(rot, dtype=np.float64).reshape(3, 3)
-    tr = float(m[0, 0] + m[1, 1] + m[2, 2])
-    if tr > 0.0:
-        s = math.sqrt(tr + 1.0) * 2.0
-        qw = 0.25 * s
-        qx = (m[2, 1] - m[1, 2]) / s
-        qy = (m[0, 2] - m[2, 0]) / s
-        qz = (m[1, 0] - m[0, 1]) / s
-    elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
-        s = math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2.0
-        qw = (m[2, 1] - m[1, 2]) / s
-        qx = 0.25 * s
-        qy = (m[0, 1] + m[1, 0]) / s
-        qz = (m[0, 2] + m[2, 0]) / s
-    elif m[1, 1] > m[2, 2]:
-        s = math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2.0
-        qw = (m[0, 2] - m[2, 0]) / s
-        qx = (m[0, 1] + m[1, 0]) / s
-        qy = 0.25 * s
-        qz = (m[1, 2] + m[2, 1]) / s
-    else:
-        s = math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2.0
-        qw = (m[1, 0] - m[0, 1]) / s
-        qx = (m[0, 2] + m[2, 0]) / s
-        qy = (m[1, 2] + m[2, 1]) / s
-        qz = 0.25 * s
-    q = np.array([qx, qy, qz, qw], dtype=np.float64)
-    n = float(np.linalg.norm(q))
-    if n < 1e-12:
-        return np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float64)
-    if q[3] < 0.0:
-        q = -q
-    return q / n
+    return np.asarray(_core_rot_to_quat(rot), dtype=np.float64)
 
 
 def rot_z(yaw_rad: float) -> np.ndarray:
@@ -130,133 +111,32 @@ def rot_z(yaw_rad: float) -> np.ndarray:
 
 
 def make_se3(rot: np.ndarray, pos: Sequence[float]) -> np.ndarray:
-    t = np.eye(4, dtype=np.float64)
-    t[:3, :3] = np.asarray(rot, dtype=np.float64).reshape(3, 3)
-    t[:3, 3] = np.asarray(pos, dtype=np.float64).reshape(3)
-    return t
+    return _core_make_se3(pos, rot)
 
 
 def invert_se3(t: np.ndarray) -> np.ndarray:
-    rot = t[:3, :3]
-    out = np.eye(4, dtype=np.float64)
-    out[:3, :3] = rot.T
-    out[:3, 3] = -rot.T @ t[:3, 3]
-    return out
+    return _core_se3_inverse(t)
 
 
 def rpy_to_rot(roll: float, pitch: float, yaw: float) -> np.ndarray:
-    cr, sr = math.cos(roll), math.sin(roll)
-    cp, sp = math.cos(pitch), math.sin(pitch)
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    return np.array(
-        [
-            [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-            [-sp, cp * sr, cp * cr],
-        ],
-        dtype=np.float64,
-    )
+    return _core_rpy_to_rot(roll, pitch, yaw)
 
 
 def wrap_angle(angle: float) -> float:
-    return (angle + math.pi) % (2.0 * math.pi) - math.pi
-
-
-def _solve_block_tridiagonal_4x4(
-    diag: np.ndarray, upper: np.ndarray, rhs: np.ndarray
-) -> np.ndarray:
-    """Exact O(N) block-tridiagonal Thomas solver for symmetric 4x4 block chains.
-
-    Parameters
-    ----------
-    diag : (N, 4, 4) SPD diagonal blocks
-    upper : (N-1, 4, 4) super-diagonal blocks H_{i, i+1} (sub-diagonal is upper^T)
-    rhs : (N, 4) right-hand side vector
-    """
-    n = diag.shape[0]
-    if n == 1:
-        return np.linalg.solve(diag[0], rhs[0]).reshape(1, 4)
-    c_mod = np.empty((n - 1, 4, 4), dtype=np.float64)
-    d_mod = np.empty((n, 4), dtype=np.float64)
-
-    a0 = diag[0]
-    c_mod[0] = np.linalg.solve(a0, upper[0])
-    d_mod[0] = np.linalg.solve(a0, rhs[0])
-    for i in range(1, n):
-        lower_i = upper[i - 1].T
-        pivot = diag[i] - lower_i @ c_mod[i - 1]
-        rhs_i = rhs[i] - lower_i @ d_mod[i - 1]
-        if i < n - 1:
-            sol = np.linalg.solve(pivot, np.hstack([upper[i], rhs_i[:, None]]))
-            c_mod[i] = sol[:, :4]
-            d_mod[i] = sol[:, 4]
-        else:
-            d_mod[i] = np.linalg.solve(pivot, rhs_i)
-
-    x = np.empty((n, 4), dtype=np.float64)
-    x[n - 1] = d_mod[n - 1]
-    for i in range(n - 2, -1, -1):
-        x[i] = d_mod[i] - c_mod[i] @ x[i + 1]
-    return x
+    return _core_wrap_angle(angle)
 
 
 def _solve_chain_plus_loops_pcg(
     diag: np.ndarray,
     upper: np.ndarray,
-    loop_blocks: Sequence[Tuple[int, int, np.ndarray, np.ndarray, np.ndarray]],
+    loop_blocks: Sequence[Tuple[int, int, np.ndarray, np.ndarray]],
     rhs: np.ndarray,
     max_iters: int = 30,
     tol: float = 1e-8,
 ) -> np.ndarray:
-    """Solve chain + sparse loop-closure Hessian in O(N) via Thomas-preconditioned CG."""
-    if not loop_blocks:
-        return _solve_block_tridiagonal_4x4(diag, upper, rhs).reshape(-1)
-
-    # Diagonal of loop contributions is already accumulated into ``diag`` so the
-    # block-tridiagonal preconditioner M is SPD and closely approximates H.
-    n = diag.shape[0]
-    b_flat = rhs.reshape(-1)
-    b_norm = float(np.linalg.norm(b_flat))
-    if b_norm < 1e-15:
-        return np.zeros(4 * n, dtype=np.float64)
-
-    def matvec(v_flat: np.ndarray) -> np.ndarray:
-        v = v_flat.reshape(n, 4)
-        out = np.einsum("nij,nj->ni", diag, v)
-        if n > 1:
-            out[:-1] += np.einsum("nij,nj->ni", upper, v[1:])
-            out[1:] += np.einsum("nji,nj->ni", upper, v[:-1])
-        for li, lj, h_ij, h_ji in loop_blocks:
-            out[li] += h_ij @ v[lj]
-            out[lj] += h_ji @ v[li]
-        return out.reshape(-1)
-
-    x = _solve_block_tridiagonal_4x4(diag, upper, rhs).reshape(-1)
-    r = b_flat - matvec(x)
-    if float(np.linalg.norm(r)) <= tol * b_norm:
-        return x
-    z = _solve_block_tridiagonal_4x4(diag, upper, r.reshape(n, 4)).reshape(-1)
-    p = z.copy()
-    rz_old = float(np.dot(r, z))
-
-    for _ in range(max_iters):
-        ap = matvec(p)
-        pap = float(np.dot(p, ap))
-        if pap <= 1e-18:
-            break
-        alpha = rz_old / pap
-        x += alpha * p
-        r -= alpha * ap
-        if float(np.linalg.norm(r)) <= tol * b_norm:
-            break
-        z = _solve_block_tridiagonal_4x4(diag, upper, r.reshape(n, 4)).reshape(-1)
-        rz_new = float(np.dot(r, z))
-        if abs(rz_old) <= 1e-18:
-            break
-        beta = rz_new / rz_old
-        p = z + beta * p
-        rz_old = rz_new
-    return x
+    """Solve chain + sparse loop-closure Hessian (direct CSC sparse or pre-factored Thomas-PCG)."""
+    del max_iters, tol  # Managed by pose_graph_solver.solve_chain_plus_loops_sparse
+    return _solve_chain_plus_loops_sparse(diag, upper, loop_blocks, rhs)
 
 
 def fit_yaw_translation_2d(
@@ -930,57 +810,62 @@ class LioGnssPoseGraph:
             sz = max(kf.gnss_sigma_z, self._adaptive_sigma_z_floor)
             return sx, sz
 
-        def eval_cost(st: np.ndarray) -> Tuple[float, float, int]:
-            cost = 0.0
-            for i in range(n - 1):
-                c, s = math.cos(st[i, 3]), math.sin(st[i, 3])
-                dp = rel_dp[i]
-                pred_dx = c * dp[0] - s * dp[1]
-                pred_dy = s * dp[0] + c * dp[1]
-                rx = (st[i + 1, 0] - st[i, 0]) - pred_dx
-                ry = (st[i + 1, 1] - st[i, 1]) - pred_dy
-                rz = (st[i + 1, 2] - st[i, 2]) - dp[2]
-                ryaw = wrap_angle((st[i + 1, 3] - st[i, 3]) - rel_dyaw[i])
-                cost += 0.5 * (w_odom_xy * (rx * rx + ry * ry) + w_odom_z * rz * rz + w_odom_yaw * ryaw * ryaw)
-            for li, lj, dp, d_dyaw, wxy, wz, wyaw, huber_m in valid_loops:
-                c, s = math.cos(st[li, 3]), math.sin(st[li, 3])
-                pred_dx = c * dp[0] - s * dp[1]
-                pred_dy = s * dp[0] + c * dp[1]
-                rx = (st[lj, 0] - st[li, 0]) - pred_dx
-                ry = (st[lj, 1] - st[li, 1]) - pred_dy
-                rz = (st[lj, 2] - st[li, 2]) - dp[2]
-                ryaw = wrap_angle((st[lj, 3] - st[li, 3]) - d_dyaw)
-                dist = math.sqrt(rx * rx + ry * ry + rz * rz)
-                ws = 1.0 if dist <= huber_m else (huber_m / max(dist, 1e-6))
-                cost += 0.5 * ws * (wxy * (rx * rx + ry * ry) + wz * rz * rz + wyaw * ryaw * ryaw)
-            gnss_sq = 0.0
-            gnss_n = 0
-            for i, kf in enumerate(self.keyframes):
-                if kf.gnss_enu is None:
-                    continue
-                err = st[i, :3] - kf.gnss_enu
-                gnss_sq += float(np.dot(err, err))
-                gnss_n += 1
-                sx, sz = eff_gnss_sigmas(kf)
-                dist_xy = float(math.hypot(err[0], err[1]))
-                dist_z = float(abs(err[2]))
-                ws_xy = 1.0 if dist_xy <= self.gnss_huber_m else (self.gnss_huber_m / max(dist_xy, 1e-6))
-                ws_z = 1.0 if dist_z <= self.gnss_huber_m else (self.gnss_huber_m / max(dist_z, 1e-6))
-                cost += 0.5 * ((ws_xy / (sx * sx)) * (err[0] ** 2 + err[1] ** 2) + (ws_z / (sz * sz)) * (err[2] ** 2))
-            return cost, math.sqrt(gnss_sq / max(gnss_n, 1)) if gnss_n else 0.0, gnss_n
+        # Pack odometry, loop-closure, and GNSS factors once for vectorized GN iterations
+        rel_dp_arr = np.asarray(rel_dp, dtype=np.float64).reshape(max(n - 1, 0), 3)
+        if valid_loops:
+            loop_arrays = (
+                np.array([v[0] for v in valid_loops], dtype=np.int64),
+                np.array([v[1] for v in valid_loops], dtype=np.int64),
+                np.asarray([v[2] for v in valid_loops], dtype=np.float64).reshape(-1, 3),
+                np.array([v[3] for v in valid_loops], dtype=np.float64),
+                np.array([v[4] for v in valid_loops], dtype=np.float64),
+                np.array([v[5] for v in valid_loops], dtype=np.float64),
+                np.array([v[6] for v in valid_loops], dtype=np.float64),
+                np.array([v[7] for v in valid_loops], dtype=np.float64),
+            )
+        else:
+            loop_arrays = ()
 
-        initial_cost, _, _ = eval_cost(state)
-        dim = 4 * n
+        gnss_idx_list: List[int] = []
+        gnss_enu_list: List[np.ndarray] = []
+        gnss_sx_list: List[float] = []
+        gnss_sz_list: List[float] = []
+        for i, kf in enumerate(self.keyframes):
+            if kf.gnss_enu is None:
+                continue
+            sx, sz = eff_gnss_sigmas(kf)
+            gnss_idx_list.append(i)
+            gnss_enu_list.append(kf.gnss_enu)
+            gnss_sx_list.append(sx)
+            gnss_sz_list.append(sz)
+        if gnss_idx_list:
+            gnss_arrays = (
+                np.asarray(gnss_idx_list, dtype=np.int64),
+                np.asarray(gnss_enu_list, dtype=np.float64).reshape(-1, 3),
+                np.asarray(gnss_sx_list, dtype=np.float64),
+                np.asarray(gnss_sz_list, dtype=np.float64),
+            )
+        else:
+            gnss_arrays = ()
+
+        initial_cost, _, _ = _eval_pose_graph_cost(
+            state,
+            rel_dp_arr,
+            w_odom_xy,
+            w_odom_z,
+            w_odom_yaw,
+            loop_arrays,
+            gnss_arrays,
+            self.gnss_huber_m,
+        )
         iters_done = 0
         converged = False
-        w_odom_vec = np.array([w_odom_xy, w_odom_xy, w_odom_z, w_odom_yaw], dtype=np.float64)
 
         for it in range(max_iters):
             iters_done = it + 1
             b = np.zeros((n, 4), dtype=np.float64)
             diag_blocks = np.zeros((n, 4, 4), dtype=np.float64)
             upper_blocks = np.zeros((max(n - 1, 0), 4, 4), dtype=np.float64)
-            loop_offdiag: List[Tuple[int, int, np.ndarray, np.ndarray]] = []
 
             # Weak prior on first keyframe yaw to prevent gauge freedom if GNSS is collinear
             diag_blocks[0, 3, 3] += w_yaw_prior
@@ -988,7 +873,6 @@ class LioGnssPoseGraph:
 
             # Vectorized odometry chain factor assembly across all n-1 edges
             if n > 1:
-                rel_dp_arr = np.asarray(rel_dp, dtype=np.float64)
                 c = np.cos(state[:-1, 3])
                 s = np.sin(state[:-1, 3])
                 dp0 = rel_dp_arr[:, 0]
@@ -1042,69 +926,17 @@ class LioGnssPoseGraph:
                 b[1:, 2] -= wrz
                 b[1:, 3] -= wryaw
 
-            # Geometric 4-DoF loop-closure factors
-            for li, lj, dp, d_dyaw, wxy, wz, wyaw, huber_m in valid_loops:
-                c, s = math.cos(state[li, 3]), math.sin(state[li, 3])
-                pred_dx = c * dp[0] - s * dp[1]
-                pred_dy = s * dp[0] + c * dp[1]
-                d_pred_dx_dyaw = -s * dp[0] - c * dp[1]
-                d_pred_dy_dyaw = c * dp[0] - s * dp[1]
-                rx = (state[lj, 0] - state[li, 0]) - pred_dx
-                ry = (state[lj, 1] - state[li, 1]) - pred_dy
-                rz = (state[lj, 2] - state[li, 2]) - dp[2]
-                ryaw = wrap_angle((state[lj, 3] - state[li, 3]) - d_dyaw)
-                dist = math.sqrt(rx * rx + ry * ry + rz * rz)
-                ws = 1.0 if dist <= huber_m else (huber_m / max(dist, 1e-6))
-                w_lc = np.array([ws * wxy, ws * wxy, ws * wz, ws * wyaw], dtype=np.float64)
-                r = np.array([rx, ry, rz, ryaw], dtype=np.float64)
-                j_i = np.array(
-                    [
-                        [-1.0, 0.0, 0.0, -d_pred_dx_dyaw],
-                        [0.0, -1.0, 0.0, -d_pred_dy_dyaw],
-                        [0.0, 0.0, -1.0, 0.0],
-                        [0.0, 0.0, 0.0, -1.0],
-                    ],
-                    dtype=np.float64,
-                )
-                h_ii = j_i.T @ (w_lc[:, None] * j_i)
-                h_ij = j_i.T * w_lc[None, :]
-                diag_blocks[li] += h_ii
-                diag_blocks[lj, 0, 0] += w_lc[0]
-                diag_blocks[lj, 1, 1] += w_lc[1]
-                diag_blocks[lj, 2, 2] += w_lc[2]
-                diag_blocks[lj, 3, 3] += w_lc[3]
-                if lj == li + 1:
-                    upper_blocks[li] += h_ij
-                elif li == lj + 1:
-                    upper_blocks[lj] += h_ij.T
-                else:
-                    loop_offdiag.append((li, lj, h_ij, h_ij.T))
-                wr = w_lc * r
-                b[li] -= j_i.T @ wr
-                b[lj] -= wr
-
-            # Robust GNSS position factors (decoupled XY and Z Huber weights)
-            for i, kf in enumerate(self.keyframes):
-                if kf.gnss_enu is None:
-                    continue
-                err = state[i, :3] - kf.gnss_enu
-                dist_xy = float(math.hypot(err[0], err[1]))
-                dist_z = float(abs(err[2]))
-                if dist_xy > self.gnss_hard_gate_m and dist_z > self.gnss_hard_gate_m:
-                    continue
-                sx, sz = eff_gnss_sigmas(kf)
-                if dist_xy <= self.gnss_hard_gate_m:
-                    ws_xy = 1.0 if dist_xy <= self.gnss_huber_m else (self.gnss_huber_m / max(dist_xy, 1e-6))
-                    w_xy = ws_xy / (sx * sx)
-                    diag_blocks[i, 0, 0] += w_xy
-                    diag_blocks[i, 1, 1] += w_xy
-                    b[i, 0] -= w_xy * err[0]
-                    b[i, 1] -= w_xy * err[1]
-                if dist_z <= self.gnss_hard_gate_m:
-                    ws_z = 1.0 if dist_z <= self.gnss_huber_m else (self.gnss_huber_m / max(dist_z, 1e-6))
-                    w_z = ws_z / (sz * sz)
-                    diag_blocks[i, 2, 2] += w_z
-                    b[i, 2] -= w_z * err[2]
+            # Vectorized geometric 4-DoF loop-closure + decoupled XY/Z Huber GNSS factors
+            loop_offdiag = _assemble_loop_and_gnss_factors(
+                state,
+                diag_blocks,
+                upper_blocks,
+                b,
+                loop_arrays,
+                gnss_arrays,
+                self.gnss_huber_m,
+                self.gnss_hard_gate_m,
+            )
 
             # Damping (Levenberg-Marquardt regularization)
             diag_blocks[:, 0, 0] += 1e-4
@@ -1113,14 +945,14 @@ class LioGnssPoseGraph:
             diag_blocks[:, 3, 3] += 1e-4
 
             try:
-                dx = _solve_chain_plus_loops_pcg(diag_blocks, upper_blocks, loop_offdiag, b)
+                dx = _solve_chain_plus_loops_sparse(diag_blocks, upper_blocks, loop_offdiag, b)
                 if not np.all(np.isfinite(dx)):
                     break
             except np.linalg.LinAlgError:
                 break
 
             state += dx.reshape(n, 4)
-            state[:, 3] = np.array([wrap_angle(a) for a in state[:, 3]], dtype=np.float64)
+            state[:, 3] = (state[:, 3] + math.pi) % (2.0 * math.pi) - math.pi
             if float(np.max(np.abs(dx))) < 1e-4:
                 converged = True
                 break
@@ -1131,7 +963,16 @@ class LioGnssPoseGraph:
             kf.q_map = rot_to_quat_xyzw(r_opt)
 
         self.keyframe_version += 1
-        final_cost, gnss_rmse, gnss_n = eval_cost(state)
+        final_cost, gnss_rmse, gnss_n = _eval_pose_graph_cost(
+            state,
+            rel_dp_arr,
+            w_odom_xy,
+            w_odom_z,
+            w_odom_yaw,
+            loop_arrays,
+            gnss_arrays,
+            self.gnss_huber_m,
+        )
         solve_ms = (time.perf_counter() - t0) * 1000.0
         self.last_opt = {
             "converged": bool(converged or iters_done > 0),

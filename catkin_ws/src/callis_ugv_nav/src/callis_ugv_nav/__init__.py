@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from callis_ugv_nav.grid_goal_helpers import (
+    _GridAccess,
+    _NormalizedPlan,
+    _normalize_plan_result,
+    resolve_ugv_mission_goal,
+)
 from callis_ugv_nav.map_io import (
     _atomic_write_csv,
     _atomic_write_text,
@@ -26,6 +32,10 @@ from callis_ugv_nav.ros_helpers import (
 )
 
 __all__ = [
+    "resolve_ugv_mission_goal",
+    "_GridAccess",
+    "_NormalizedPlan",
+    "_normalize_plan_result",
     "load_yaml_config",
     "load_static_map_npz",
     "parse_goal_arg",
