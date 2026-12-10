@@ -58,16 +58,7 @@ def normalize_profile(name: str) -> str:
 
 def resolve_profile_paths(profile: str) -> Tuple[Path, Path]:
     canonical = normalize_profile(profile)
-    model_dir, frames_path = PROFILE_ASSETS[canonical]
-    if not model_dir.is_dir():
-        fallback_model = PACKAGE_DIR / "models" / "callis"
-        if canonical == "high_alt" and fallback_model.is_dir():
-            model_dir = fallback_model
-    if not frames_path.is_file():
-        fallback_frames = PACKAGE_DIR / "config" / "sensor_frames.json"
-        if canonical == "high_alt" and fallback_frames.is_file():
-            frames_path = fallback_frames
-    return model_dir, frames_path
+    return PROFILE_ASSETS[canonical]
 
 
 def _strut_between(p1: Tuple[float, float, float], p2: Tuple[float, float, float]) -> dict:

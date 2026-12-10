@@ -1,6 +1,6 @@
 <launch>
   <arg name="scheme" default="scheme_a"/>
-  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames.json"/>
+  <arg name="sensor_frames" default="$(find callis_sim)/config/sensor_frames_high_alt.json"/>
   <arg name="config_file" default="$(find callis_aerial_georef)/config/aerial_georef.yaml"/>
   <arg name="publish_cloud" default="true"/>
 

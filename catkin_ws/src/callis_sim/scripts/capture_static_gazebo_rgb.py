@@ -160,7 +160,7 @@ def main():
     world_source = (args.world_file or package / "worlds/callis_small_city.world").resolve(strict=True)
     world_tree = ET.parse(world_source)
     world = world_tree.getroot().find("world")
-    template = (package / "models/callis/callis.sdf.jinja").read_text()
+    template = (package / "models/callis_m400/callis.sdf.jinja").read_text()
     # The camera element contains no Jinja substitutions.
     config = ET.fromstring("<camera>" + template.split("<camera>", 1)[1].split("</camera>", 1)[0]
                            + "</camera>")

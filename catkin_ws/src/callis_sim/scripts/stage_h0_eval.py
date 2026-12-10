@@ -458,7 +458,7 @@ def main() -> int:
     parser.add_argument(
         "--sensor-frames",
         type=Path,
-        default=_SIM_ROOT / "config" / "sensor_frames.json",
+        default=_SIM_ROOT / "config" / "sensor_frames_high_alt.json",
     )
     parser.add_argument(
         "--gt",

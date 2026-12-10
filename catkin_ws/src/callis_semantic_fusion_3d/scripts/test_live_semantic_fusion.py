@@ -25,7 +25,6 @@ REPO = SCRIPTS.parents[3]
 sys.path.insert(0, str(SCRIPTS))
 os.environ.setdefault("MPLCONFIGDIR", tempfile.mkdtemp(prefix="callis-mpl-"))
 
-import fuse_semantic_classes as offline_fusion
 import live_semantic_fusion as live
 
 
@@ -109,8 +108,7 @@ def reference_lidar_camera():
 class ExtrinsicsTests(unittest.TestCase):
     def test_t_lidar_camera_matches_offline_fusion_convention(self):
         t_base_lidar, t_base_camera = reference_lidar_camera()
-        expected = offline_fusion.lidar_camera_transform(
-            t_base_lidar, t_base_camera)
+        expected = np.linalg.inv(t_base_lidar) @ t_base_camera
         actual = live.load_t_lidar_camera(
             SENSOR_FRAMES, lidar_install="upright_tilted",
             rgb_install="forward_down_30")

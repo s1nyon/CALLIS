@@ -79,7 +79,7 @@ REPETITIVE_FILENAME = "aerial_l2_repetitive.csv"
 NONREPETITIVE_FILENAME = "aerial_l2_nonrepetitive.csv"
 
 DEFAULT_OUTPUT_DIR = (
-    Path(__file__).resolve().parents[1] / "models" / "callis" / "lidar"
+    Path(__file__).resolve().parents[1] / "models" / "callis_m400" / "lidar"
 )
 
 # Golden angle (radians), used to precess successive non-repetitive blocks.

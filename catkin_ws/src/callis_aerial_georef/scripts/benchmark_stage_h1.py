@@ -339,7 +339,7 @@ def main() -> int:
     parser.add_argument("--bag", required=True, help="Path to Stage H0 recorded flight.bag")
     parser.add_argument(
         "--sensor-frames",
-        default=str(_SIM_ROOT / "config" / "sensor_frames.json"),
+        default=str(_SIM_ROOT / "config" / "sensor_frames_high_alt.json"),
     )
     parser.add_argument(
         "--gt",

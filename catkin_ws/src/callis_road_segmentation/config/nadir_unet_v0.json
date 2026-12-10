@@ -1,4 +1,0 @@
-{
-  "checkpoint": "../../../../artifacts/models/road_segmentation/callis_nadir_unet_v0_epoch50.pt",
-  "sha256": "a9b1178906ab997b7e18d4f43fadeca3f5d15f96de5952e459022357b26649a7"
-}

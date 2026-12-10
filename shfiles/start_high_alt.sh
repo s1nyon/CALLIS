@@ -183,15 +183,6 @@ if [[ -z "${XAUTHORITY:-}" ]]; then
   fi
 fi
 
-compose_files=(-f "$REPO_ROOT/docker/compose.yaml")
-run_options=(--name "$container_name")
-if [[ "$host_network" == true ]]; then
-  compose_files+=(-f "$REPO_ROOT/docker/compose.host-ros.yaml")
-fi
-if [[ "$gui" == false ]]; then
-  run_options+=(-T --interactive=false)
-fi
-
 docker rm -f "$container_name" >/dev/null 2>&1 || true
 
 # Auto-start host RTX 4060 OpenVocabConvNeXtFPN GPU server when live_open_vocab=true

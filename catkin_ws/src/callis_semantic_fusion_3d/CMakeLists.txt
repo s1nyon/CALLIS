@@ -70,10 +70,8 @@ install(DIRECTORY launch config
 install(PROGRAMS
   scripts/aerial_semantic_fusion.py
   scripts/evaluate_low_alt_map.py
-  scripts/fuse_road_semantics.py
-  scripts/fuse_semantic_classes.py
   scripts/live_semantic_fusion.py
-  scripts/merge_semantic_maps.py
+  scripts/open_vocab_query_node.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 # Shared pure-NumPy helper modules imported by the scripts above.

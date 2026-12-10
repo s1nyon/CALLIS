@@ -133,7 +133,7 @@ class AerialGeorefNode:
         self.cloud_max_tilt_deg = float(rospy.get_param("~cloud_max_tilt_deg", 7.5))
         self.cloud_min_alt_m = float(rospy.get_param("~cloud_min_alt_m", 90.0))
 
-        default_sf = Path(__file__).resolve().parents[2] / "callis_sim" / "config" / "sensor_frames.json"
+        default_sf = Path(__file__).resolve().parents[2] / "callis_sim" / "config" / "sensor_frames_high_alt.json"
         sensor_frames_path = Path(rospy.get_param("~sensor_frames", str(default_sf)))
         self.cfg = GeorefConfig.from_sensor_frames(sensor_frames_path)
         self.cfg.gyro_noise_std = float(rospy.get_param("~gyro_noise_std", self.cfg.gyro_noise_std))

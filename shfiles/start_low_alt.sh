@@ -48,7 +48,6 @@ gnss_synthetic_noise=false
 px4_vision_fusion=false
 planner="direct"
 live_semantic_mapping=false
-live_road=false
 survey_route=""
 active_recon=""
 recon_budget_s="300"
@@ -112,7 +111,6 @@ for argument in "$@"; do
     px4_vision_fusion:=*) set_option px4_vision_fusion "${argument#px4_vision_fusion:=}" ;;
     planner:=*) planner="${argument#planner:=}" ;;
     live_semantic_mapping:=*) set_option live_semantic_mapping "${argument#live_semantic_mapping:=}" ;;
-    live_road:=*) set_option live_road "${argument#live_road:=}" ;;
     survey_route:=*) survey_route="${argument#survey_route:=}" ;;
     active_recon:=*) active_recon="${argument#active_recon:=}" ;;
     recon_budget_s:=*) recon_budget_s="${argument#recon_budget_s:=}" ;;
@@ -253,7 +251,7 @@ if [[ "$spawn_ugv" == true && "$ugv_localization" == "gt" ]]; then
   echo "[callis-start][WARN] UGV localization is set to Gazebo GT (ugv_localization=gt, continuous_correction=${ugv_continuous_correction}); use ugv_localization:=reg for realistic map-based localization." >&2
 fi
 
-if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
+if [[ "$live_semantic_mapping" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
   host_network=true
 fi
 
@@ -320,7 +318,7 @@ docker rm -f "$container_name" >/dev/null 2>&1 || true
 
 # Clean up any orphaned host low-alt ROS Python nodes from a previous run so
 # stale ugv_nav_node / fusion processes never hijack ROS topics or waste CPU.
-_stale_host_pattern="[u]gv_nav_node.py|[u]av_scout_executor.py|[l]ive_semantic_fusion.py|[l]ive_semantic_segmentation.py|[l]ive_nadir_road.py|[s]am_road_demo_web.py|[a]ctive_recon_node.py"
+_stale_host_pattern="[u]gv_nav_node.py|[u]av_scout_executor.py|[l]ive_semantic_fusion.py|[l]ive_semantic_segmentation.py|[s]am_road_demo_web.py|[a]ctive_recon_node.py"
 if pgrep -f "$_stale_host_pattern" >/dev/null 2>&1; then
   echo "[callis-start] Cleaning up stale host low-alt ROS nodes from previous session..."
   pkill -TERM -f "$_stale_host_pattern" 2>/dev/null || true
@@ -358,7 +356,7 @@ cleanup_host() {
 trap cleanup_host EXIT INT TERM
 
 # Launch host-side GPU semantic segmentation / live 3D fusion / SAM-Road global mission window / VLM active recon / UGV semantic nav
-if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
+if [[ "$live_semantic_mapping" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
   HOST_PY_EXTRA="$HOME/.local/share/callis/road-python-cu121:$HOME/.local/share/callis/open-vocab-deps:$HOME/.local/share/callis/sam-road-deps:$HOME/.local/share/callis/road-python"
   (
     set +u
@@ -371,7 +369,7 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
 
     # Wait for ROS master and target stream
     for _ in $(seq 1 120); do
-      if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_recon" ]]; then
+      if [[ "$live_semantic_mapping" == true || -n "$active_recon" ]]; then
         if rostopic list 2>/dev/null | grep -q "/uav/rgb/image_raw"; then
           break
         fi
@@ -382,12 +380,6 @@ if [[ "$live_semantic_mapping" == true || "$live_road" == true || -n "$active_re
       fi
       sleep 1
     done
-
-    if [[ "$live_road" == true ]]; then
-      echo "[callis-start] Starting host live_nadir_road.py..."
-      python3 "$REPO_ROOT/catkin_ws/src/callis_road_segmentation/scripts/live_nadir_road.py" \
-        --no-window >"$HOST_RUN_DIR/live_road.log" 2>&1 &
-    fi
 
     if [[ "$live_semantic_mapping" == true ]]; then
       seg_cfg="${CALLIS_LOW_ALT_SEG_CONFIG:-$REPO_ROOT/catkin_ws/src/callis_road_segmentation/config/semantic_low_alt_convnext_v3.json}"

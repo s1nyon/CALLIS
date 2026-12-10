@@ -39,7 +39,7 @@ class AerialRtkGnssNode:
         sensor_frames_path = Path(
             rospy.get_param(
                 "~sensor_frames",
-                str(Path(__file__).resolve().parents[1] / "config" / "sensor_frames.json"),
+                str(Path(__file__).resolve().parents[1] / "config" / "sensor_frames_high_alt.json"),
             )
         )
         frames = json.loads(sensor_frames_path.read_text(encoding="utf-8"))

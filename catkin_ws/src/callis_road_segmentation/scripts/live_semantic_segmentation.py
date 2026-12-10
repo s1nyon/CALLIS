@@ -30,10 +30,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from unet_inference import (
-    checkpoint_input_size, load_checkpoint,
-)
-
 
 def _sha256_file(path):
     digest = hashlib.sha256()
@@ -124,10 +120,9 @@ def default_model_config():
     configured = os.environ.get("CALLIS_SEMANTIC_MODEL_CONFIG")
     if configured:
         return Path(configured).expanduser()
-    for name in ("semantic_unet_v2.json", "semantic_unet_v1.json"):
-        candidate = PACKAGE_ROOT / "config" / name
-        if candidate.is_file():
-            return candidate
+    candidate = PACKAGE_ROOT / "config" / "semantic_low_alt_convnext_v3.json"
+    if candidate.is_file():
+        return candidate
     return None
 
 
@@ -206,18 +201,18 @@ class SemanticSegmentationEngine:
             torch.set_num_interop_threads(1)
         except RuntimeError:
             pass
-        self.architecture = str(config.get("architecture", "unet"))
-        if self.architecture == "convnext_clip_fpn":
-            self.model = _ConvNeXtClipAdapter(checkpoint_path, str(expected_sha), device=self.device)
-        else:
-            self.model = load_checkpoint(checkpoint_path, str(expected_sha), device=self.device)
+        self.architecture = str(config.get("architecture", "convnext_clip_fpn"))
+        if self.architecture != "convnext_clip_fpn":
+            raise ValueError(
+                f"unsupported segmentation architecture {self.architecture!r}; "
+                "only 'convnext_clip_fpn' is supported"
+            )
+        self.model = _ConvNeXtClipAdapter(checkpoint_path, str(expected_sha), device=self.device)
         metadata = self.model.checkpoint_metadata
         model_config = metadata.get("model_config", {})
         self.out_channels = int(model_config.get("out_channels", 1))
-        self.input_height, self.input_width = checkpoint_input_size(metadata)
-        if config.get("input_height") and config.get("input_width"):
-            self.input_height = int(config["input_height"])
-            self.input_width = int(config["input_width"])
+        self.input_height = int(config.get("input_height") or metadata.get("input_height", 384))
+        self.input_width = int(config.get("input_width") or metadata.get("input_width", 512))
         self.dropout = float(config.get("dropout", self.model.dropout_p))
         self.binary = self.out_channels == 1
         if self.binary:
@@ -365,7 +360,7 @@ def main():
 
     args = parser.parse_args(rospy.myargv()[1:])
     if args.model_config is None:
-        parser.error("--model-config is required (no semantic_unet_v2/v1 runtime config found)")
+        parser.error("--model-config is required (no semantic_low_alt_convnext_v3.json runtime config found)")
     if args.max_rate_hz < 0.0 or not np.isfinite(args.max_rate_hz):
         parser.error("--max-rate-hz must be a finite non-negative value")
     engine = SemanticSegmentationEngine(args.model_config, args.device, args.threads)

@@ -30,7 +30,7 @@ done
 if [[ -z "$profile" ]]; then
   for arg in "${forwarded_args[@]}"; do
     case "$arg" in
-      fast_lio:=*|gnss_fusion:=*|planner:=*|live_semantic_mapping:=*|live_road:=*|active_recon:=*|cruise_altitude:=*|standby_after_recon:=*|web_port:=*|recon_budget_s:=*|ugv_nav:=*|ugv_goal:=*|ugv_static_map:=*|ugv_x:=*|ugv_y:=*|ugv_yaw:=*|ugv_laser:=*)
+      fast_lio:=*|gnss_fusion:=*|planner:=*|live_semantic_mapping:=*|active_recon:=*|cruise_altitude:=*|standby_after_recon:=*|web_port:=*|recon_budget_s:=*|ugv_nav:=*|ugv_goal:=*|ugv_static_map:=*|ugv_x:=*|ugv_y:=*|ugv_yaw:=*|ugv_laser:=*)
         profile="low_alt"
         break
         ;;
