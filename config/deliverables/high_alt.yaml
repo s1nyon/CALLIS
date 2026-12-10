@@ -54,6 +54,7 @@ exclude_globs:
   - "catkin_ws/src/callis_road_segmentation/scripts/test_live_ugv_segformer.py"
   - "catkin_ws/src/callis_road_segmentation/scripts/train_low_alt_convnext_fpn.py"
   - "catkin_ws/src/callis_satellite_roads/scripts/sam_road_demo_web.py"
+  - "catkin_ws/src/callis_satellite_roads/src/callis_satellite_roads/sam_road_demo_assets.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/include/callis_semantic_fusion_3d/submap_reassemble_core.hpp"
   - "catkin_ws/src/callis_semantic_fusion_3d/src/submap_reassemble_core.cpp"
   - "catkin_ws/src/callis_semantic_fusion_3d/src/callis_semantic_fusion_3d/live_*.py"

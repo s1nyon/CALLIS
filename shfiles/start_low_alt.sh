@@ -6,6 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
 
+preset=""
 gui=true
 rviz=""
 gps=true
@@ -68,8 +69,65 @@ set_option() {
   printf -v "$key" '%s' "$value"
 }
 
+# Pass 1: apply optional named preset before explicit key:=value overrides.
 for argument in "$@"; do
   case "$argument" in
+    preset:=*) preset="${argument#preset:=}" ;;
+  esac
+done
+
+case "$preset" in
+  "") ;;
+  basic)
+    fast_lio=false
+    gnss_fusion=false
+    planner="direct"
+    live_semantic_mapping=false
+    spawn_ugv=false
+    ugv_nav=false
+    active_recon=""
+    sam_road_ui=false
+    ;;
+  mapping)
+    fast_lio=true
+    gnss_fusion=true
+    planner="super"
+    live_semantic_mapping=true
+    spawn_ugv=false
+    ugv_nav=false
+    active_recon=""
+    ;;
+  ugv_coop)
+    fast_lio=true
+    gnss_fusion=true
+    planner="super"
+    live_semantic_mapping=true
+    spawn_ugv=true
+    ugv_nav=true
+    ugv_localization="reg"
+    ugv_coop_mapping="auto"
+    ugv_scout="auto"
+    ;;
+  vlm_recon)
+    fast_lio=true
+    gnss_fusion=true
+    planner="super"
+    live_semantic_mapping=true
+    spawn_ugv=false
+    ugv_nav=false
+    active_recon="vlm"
+    standby_after_recon=true
+    ;;
+  *)
+    printf 'error: preset must be basic, mapping, ugv_coop, or vlm_recon, got %q\n' "$preset" >&2
+    exit 2
+    ;;
+esac
+
+# Pass 2: explicit key:=value flags always override preset defaults.
+for argument in "$@"; do
+  case "$argument" in
+    preset:=*) ;;
     gui:=*) set_option gui "${argument#gui:=}" ;;
     rviz:=*) set_option rviz "${argument#rviz:=}" ;;
     gps:=*) set_option gps "${argument#gps:=}" ;;
@@ -250,6 +308,8 @@ fi
 if [[ "$spawn_ugv" == true && "$ugv_localization" == "gt" ]]; then
   echo "[callis-start][WARN] UGV localization is set to Gazebo GT (ugv_localization=gt, continuous_correction=${ugv_continuous_correction}); use ugv_localization:=reg for realistic map-based localization." >&2
 fi
+
+echo "[callis-start] Resolved plan: preset=${preset:-custom} world=$(basename "$world") fast_lio=${fast_lio} gnss_fusion=${gnss_fusion} planner=${planner} live_map=${live_semantic_mapping} ugv=${spawn_ugv}(nav=${ugv_nav},loc=${ugv_localization},coop=${ugv_coop_mapping},scout=${ugv_scout}/${scout_policy}) active_recon=${active_recon:-off} sam_road_ui=${sam_road_ui}"
 
 if [[ "$live_semantic_mapping" == true || -n "$active_recon" || "$ugv_nav" == true || "$sam_road_ui" == true ]]; then
   host_network=true
