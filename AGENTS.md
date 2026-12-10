@@ -1,6 +1,12 @@
 # Callis 仓库工作指引（双线并行 Monorepo 规范）
 
-**强制阅读**：每次 AI 开发、重构或运行实验前**必须先通读本文件**，严格遵守双线隔离原则、**`dsh` 写代码 + 主 Agent 审阅验收**的默认开发工作模式，以及**每次任务交付图文并茂 Markdown 报告（首段先给综合评价）**的交付规范。涉及高空真实项目指标与选型时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及大创低空协同项目时查阅 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
+> [!IMPORTANT]
+> **近期开发计划调整（2026-12-10 生效）**
+> 1. **暂停 `high-alt` 开发（冻结保留）**：`high-alt` 现有代码、配置与防泄露交付规则保持原样冻结、不破坏不删除，近期不再投入 `Stage H3–H5` 新功能开发。
+> 2. **全面聚焦 `low-alt`**：近期研发力量 100% 集中于 `low-alt` 主线。
+> 3. **当前阶段只做仓库整理与架构收口，暂不做仿真表现调优**：当前低空研究范式酝酿突破、新目标尚未定型，**严禁在未获指令前继续对现有 `low-alt` 仿真指标做局部刷分/调参**；当前核心任务是梳理并收口代码仓库（分层边界、数据契约、ROS 话题与文件格式、配置与脚本清理），让项目重新回到清晰、可控、随时可演进的状态。
+
+**强制阅读**：每次 AI 开发、重构或运行实验前**必须先通读本文件**，严格遵守双线隔离原则、**`dsh` 写代码 + 主 Agent 审阅验收**的默认开发工作模式，以及**每次任务交付图文并茂 Markdown 报告（首段先给综合评价）**的交付规范。涉及高空历史项目档案时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及低空主线时查阅 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
 
 ## 1. 双线并行架构原则（唯一主干 `main` + Profile 隔离）
 
@@ -19,18 +25,19 @@
 
 | 归属层 | 目录 | 职责与 Profile 约定 |
 | --- | --- | --- |
+| **`[shared]`** | [callis_core](catkin_ws/src/callis_core/README.md) | **Layer 0 唯一真相源**（零 ROS 依赖）：全局语义类别表 `taxonomy.yaml`、SO(3)/SE(3) 与 21-bit 体素键几何工具、16B 语义点云二进制编解码与冻结数据契约（`SCHEMA_VERSION=1`）。 |
 | **`[shared]`** | [callis_sim](catkin_ws/src/callis_sim/README.md) | 仿真底座：公共世界、通用节点；硬件按 Profile 隔离为 `models/callis_m400` + `config/sensor_frames_high_alt.json` + `launch/start_high_alt.launch` 与 `models/callis_low_alt` + `config/sensor_frames_low_alt.json` + `launch/start_low_alt.launch`，由 `render_callis_sdf.py --profile {high_alt,low_alt}` 统一渲染。 |
 | **`[shared]`** | [callis_satellite_roads](catkin_ws/src/callis_satellite_roads/README.md) | 卫星影像路网提取（`SAM-Road`），两条线共用路网提取框架与 `RoadGraph` 接口。 |
 | **`[shared]`** | [callis_uav_survey](catkin_ws/src/callis_uav_survey/README.md) | 路网覆盖航线规划与飞行脚本；高空（100 m 走廊/峡谷/仿地）与低空（7 m 穿街）航线配置文件通过命名前缀 `callis_m400_*` / `callis_7m_*` 隔离。 |
-| **`[shared]`** | [callis_road_segmentation](catkin_ws/src/callis_road_segmentation/README.md) | 道路多类/开放词汇语义分割（高空 `ConvNeXt-CLIP FPN` / 多地貌 TensorRT；低空 `U-Net v2`）。 |
-| **`[shared]`** | [callis_semantic_fusion_3d](catkin_ws/src/callis_semantic_fusion_3d/README.md) | 在线三维语义融合（高空 C++17 滑窗引擎；低空 `0.08 m` 关键帧子图重拼与防渗色投票）。 |
-| **`[shared]`** | `livox_laser_simulation` / `visualization/` / `docker/` | 雷达仿真插件、统一 VTK/RViz 地图可视化引擎、容器镜像配置。 |
-| **`[high-alt]`** | [callis_aerial_georef](catkin_ws/src/callis_aerial_georef/README.md) | 高空定位与地理参考（RTK+IMU 15 维 ESKF、门控局部平面精修、固定滞后因子图）。 |
-| **`[high-alt]`** | `callis_map_transport` / `callis_ugv_map_server` / `callis_ugv_odometry` *(待建)* | 高空空地分块压缩回传（UHX QoS）、车端全局拼接、无人车 500 m 连续失星里程计（`<0.5 m`）。 |
-| **`[low-alt]`** | [callis_lio_mapping](catkin_ws/src/callis_lio_mapping/README.md) | 低空 `FAST-LIO2` + 异步 GNSS 位姿图融合消漂移。 |
+| **`[shared]`** | [callis_road_segmentation](catkin_ws/src/callis_road_segmentation/README.md) | 道路多类/开放词汇语义分割（高空 `ConvNeXt-CLIP FPN`；低空 `ConvNeXt-CLIP FPN v3` + UGV `SegFormer-B0`）。 |
+| **`[shared]`** | [callis_semantic_fusion_3d](catkin_ws/src/callis_semantic_fusion_3d/README.md) | 在线三维语义融合（高空 C++17 滑窗引擎；低空 `0.08 m` 关键帧子图重拼与防渗色投票，核心已拆分至 `src/callis_semantic_fusion_3d/live_*.py`）。 |
+| **`[shared]`** | `livox_laser_simulation` / `callis_rviz_plugins` / `visualization/` / `docker/` | 雷达仿真插件、全息点云 RViz 插件、统一 VTK/RViz 地图可视化引擎、容器镜像配置。 |
+| **`[high-alt]`** | [callis_aerial_georef](catkin_ws/src/callis_aerial_georef/README.md) *(暂停冻结)* | 高空定位与地理参考（RTK+IMU 15 维 ESKF、门控局部平面精修、固定滞后因子图）。 |
+| **`[high-alt]`** | `callis_map_transport` / `callis_ugv_map_server` / `callis_ugv_odometry` *(暂停冻结)* | 高空空地分块压缩回传（UHX QoS）、车端全局拼接、无人车 500 m 连续失星里程计。 |
+| **`[low-alt]`** | [callis_lio_mapping](catkin_ws/src/callis_lio_mapping/README.md) | 低空 `FAST-LIO2` + 异步 GNSS 位姿图融合消漂移（含 C++17 Eigen `SimplicialLDLT` 稀疏求解器与反向重访子图回环）。 |
 | **`[low-alt]`** | [callis_uav_local_planning](catkin_ws/src/callis_uav_local_planning/README.md) | 低空 `SUPER` 三维局部避障与 PX4 桥接。 |
-| **`[low-alt]`** | [callis_semantic_sandbox](catkin_ws/src/callis_semantic_sandbox/README.md) / [callis_vlm](catkin_ws/src/callis_vlm/README.md) / [callis_active_recon](catkin_ws/src/callis_active_recon/README.md) | 三维语义沙盒、Qwen LLM/VLM 客户端、主动补扫调度与 Web 控制台（及后续大创低空协同扩展）。 |
-| **`[low-alt]`** | [callis_ugv_nav](catkin_ws/src/callis_ugv_nav/README.md) | 低空空地协同地面无人车（Husky）2.5D 语义代价图、语义 A\* 规划、2D 激光避障与盲区协同侦察调度。 |
+| **`[low-alt]`** | [callis_semantic_sandbox](catkin_ws/src/callis_semantic_sandbox/README.md) / [callis_vlm](catkin_ws/src/callis_vlm/README.md) / [callis_active_recon](catkin_ws/src/callis_active_recon/README.md) | 三维语义沙盒、Qwen LLM/VLM 客户端、主动补扫调度与 Web 控制台。 |
+| **`[low-alt]`** | [callis_ugv_nav](catkin_ws/src/callis_ugv_nav/README.md) | 低空空地协同地面无人车（Husky）跨视角 ICP 定位（`reg`）、2.5D 语义代价图、`move_base` TEB 导航与盲区协同侦察调度。 |
 
 ## 3. 代码、仿真产物与数据归档规范
 

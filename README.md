@@ -34,17 +34,19 @@
 
 ## 双线并行定位（单主干 `main` + Profile 隔离）
 
-本仓库统一在 `main` 主干演进，通过 **硬件 Profile（`high_alt` / `low_alt`）** 与 **模块归属约束** 同时维护两条研发线，研发期共享底座、交付期按清单自动导出纯净交付包：
+> **当前研发重心（2026-12-10）**：暂时冻结 `high-alt` 新功能推进（保留既有资产与纯净交付隔离），全面聚焦 `low-alt`；当前阶段优先推进**代码仓库整理与架构可控化**，暂不做现有仿真表现的局部调优，为下一代研究范式突破打底座。
 
-| 维度 | `high-alt`（真实项目，对齐 [doc/source.pdf](doc/source.pdf)） | `low-alt`（大创比赛，低空空地协同） |
+本仓库统一在 `main` 主干演进，通过 **Layer 0 共享契约包 `callis_core`**、**硬件 Profile（`high_alt` / `low_alt`）** 与 **模块归属约束** 维护两条研发线，研发期共享底座、交付期按清单自动导出纯净交付包：
+
+| 维度 | `high-alt`（真实项目，*当前冻结保留*） | `low-alt`（低空空地协同，*当前全面主线*） |
 | --- | --- | --- |
 | **作业工况** | ≥100 m AGL / ≥10 m/s / ≥10 km / <30 min | 4–20 m（默认 7 m）近空穿街 / 3 m/s / 街区级精细重建 |
-| **硬件平台** | DJI M400 级四旋翼（载荷 ≥3 kg）+ 妙算 3（16 GB）+ 黑砂 D200 + 汉讯 UHX | 280 mm 小型四旋翼 + Livox MID-360 + 前下视 30° 640×480 RGB + 单点 GNSS |
-| **传感套件** | ≥250 m 70° 多回波下视雷达 + 1024×1024@10 Hz RGB + ≥200 Hz IMU + 双天线 RTK | 360° MID-360（50 m）+ 640×480 RGB + 机载 IMU + 单点 GNSS |
-| **定位与建图** | `callis_aerial_georef`（RTK+IMU 紧耦合 ESKF + 门控局部平面精修）+ C++17 滑窗融合 | `callis_lio_mapping`（FAST-LIO2 + 异步 GNSS）+ `0.08 m` 关键帧子图重拼 |
-| **感知与规划** | `ConvNeXt-CLIP FPN` 开放词汇 / 高空多地貌分割 + 10 km 仿地航线 + 车端 500 m 失星里程计 | `Semantic U-Net v2` + `SUPER` 三维局部避障 + VLM 主动补扫与 Web 控制台 |
+| **硬件平台** | DJI M400 级四旋翼（载荷 ≥3 kg）+ 妙算 3（16 GB）+ 黑砂 D200 + 汉讯 UHX | 280 mm 小型四旋翼 + Livox MID-360 + 前下视 30° 640×480 RGB + Husky UGV |
+| **传感套件** | ≥250 m 70° 多回波下视雷达 + 1024×1024@10 Hz RGB + ≥200 Hz IMU + 双天线 RTK | 360° MID-360（50 m）+ 640×480 RGB + 机载 IMU + 单点 GNSS + 车载 VLP-16/RGB |
+| **定位与建图** | `callis_aerial_georef`（RTK+IMU 紧耦合 ESKF + 门控局部平面精修）+ C++17 滑窗融合 | `callis_lio_mapping`（FAST-LIO2 + 异步 GNSS + C++17 Eigen 稀疏求解）+ `0.08 m` 子图重拼 |
+| **感知与规划** | `ConvNeXt-CLIP FPN` 开放词汇 / 高空多地貌分割 + 10 km 仿地航线 + 车端 500 m 失星里程计 | `ConvNeXt-CLIP FPN v3` + UGV `SegFormer-B0` + `SUPER` 避障 + `ugv_map_localizer (reg)` + VLM 主动补扫 |
 | **默认容器** | `callis-high-alt-sitl` | `callis-low-alt-sitl` |
-| **详细文档** | [doc/high-alt/README.md](doc/high-alt/README.md) · [技术路线图](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) | [doc/low-alt/README.md](doc/low-alt/README.md) |
+| **详细文档** | [doc/high-alt/README.md](doc/high-alt/README.md) · [技术路线图](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) | [doc/low-alt/README.md](doc/low-alt/README.md) · [系统缺陷分析](doc/low-alt/SYSTEM_DEFECTS_ANALYSIS.md) |
 
 ---
 

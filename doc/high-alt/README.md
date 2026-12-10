@@ -1,6 +1,10 @@
 # CALLIS `high-alt`：百米高空三维语义测绘与空地协同导航（真实项目）
 
-> **Profile 标识**：`high_alt`（默认 Profile）  
+> [!NOTE]
+> **研发状态：暂停推进 / 冻结保留（2026-12-10）**  
+> 近期开发重心已全面转向 `low-alt` 仓库整理与新研究范式探索。`high-alt` 全部既有源码、仿真配置与 `export_deliverable.py --profile high_alt` 防泄露交付链路保持原样冻结、不做破坏性修改，后续随时可从 Stage H3 恢复推进。
+
+> **Profile 标识**：`high_alt`  
 > **依据文档**：[doc/source.pdf](../source.pdf)（《无人机临空三维语义建图—无人车导航系统开发》） · [技术路线图 v2.0](../../CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD)
 
 ## 1. 目标硬件与指标基线
