@@ -6,7 +6,12 @@
 > 2. **全面聚焦 `low-alt`**：近期研发力量 100% 集中于 `low-alt` 主线。
 > 3. **当前阶段只做仓库整理与架构收口，暂不做仿真表现调优**：当前低空研究范式酝酿突破、新目标尚未定型，**严禁在未获指令前继续对现有 `low-alt` 仿真指标做局部刷分/调参**；当前核心任务是梳理并收口代码仓库（分层边界、数据契约、ROS 话题与文件格式、配置与脚本清理），让项目重新回到清晰、可控、随时可演进的状态。
 
-**强制阅读**：每次 AI 开发、重构或运行实验前**必须先通读本文件**，严格遵守双线隔离原则、**`dsh` 写代码 + 主 Agent 审阅验收**的默认开发工作模式，以及**每次任务交付图文并茂 Markdown 报告（首段先给综合评价）**的交付规范。涉及高空历史项目档案时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及低空主线时查阅 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
+> [!CAUTION]
+> **架构师掌控红线（契约冻结 & 话题登记，强制遵守）**
+> 1. **改实现随便 AI，改契约必须经过用户同意**：所有模块内部算法实现、性能优化与单包重构可由 AI 自主推进；但凡涉及修改 **Layer 0 契约**（`callis_core` 语义类别表 `taxonomy.yaml`、坐标系名称与约定、16B 语义点云布局、`contracts.py` 数据结构、`final_semantic_map.npz` / `run_manifest.json` 持久化格式）或 **新增/变更 ROS 包边界与依赖方向**，**必须先向用户说明方案并获得明确同意，严禁私自修改**。
+> 2. **禁止 AI 在代码里私自发明新话题名或暗中改话题名**：`low-alt` 全量跨节点 ROS 话题与 TF 坐标系树以 [doc/low-alt/ARCHITECTURE_CONTROL_MAP.md](doc/low-alt/ARCHITECTURE_CONTROL_MAP.md) 为唯一登记真相源。**严禁在未征得用户同意前新增、删除、重命名或暗中改变任何跨节点 ROS 话题的名称、消息类型或坐标系**；经批准的变更必须同步更新该控制手册。
+
+**强制阅读**：每次 AI 开发、重构或运行实验前**必须先通读本文件**，严格遵守双线隔离原则、**契约冻结与话题登记红线**、**`dsh` 写代码 + 主 Agent 审阅验收**的默认开发工作模式，以及**每次任务交付图文并茂 Markdown 报告（首段先给综合评价）**的交付规范。涉及低空全局数据流与话题登记时查阅 [doc/low-alt/ARCHITECTURE_CONTROL_MAP.md](doc/low-alt/ARCHITECTURE_CONTROL_MAP.md) 与 [doc/low-alt/README.md](doc/low-alt/README.md)；涉及高空历史项目档案时查阅 [CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD](CALLIS_V1_V2_TECHNMICAL_ROADMAP.MD) 与 [doc/high-alt/README.md](doc/high-alt/README.md)；涉及仓库协作、归档与交付规范时查阅 [doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md](doc/shared/WORKSPACE_AND_DELIVERY_GUIDE.md)。
 
 ## 1. 双线并行架构原则（唯一主干 `main` + Profile 隔离）
 
