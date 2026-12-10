@@ -6,27 +6,30 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import sys
 import threading
 from typing import Optional, Sequence, Tuple
 
 import numpy as np
+
+_CALLIS_CORE_SRC = Path(__file__).resolve().parents[2] / "callis_core" / "src"
+if _CALLIS_CORE_SRC.is_dir() and str(_CALLIS_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CALLIS_CORE_SRC))
+
+from callis_core.geometry import (
+    make_se3 as _core_make_se3,
+    quat_to_rot as _core_quat_to_rot,
+    rot_to_quat as _core_rot_to_quat,
+    rpy_to_rot as _core_rpy_to_rot,
+    se3_inverse as _core_se3_inverse,
+)
 
 
 _FIELD_FLOAT32 = 7
 
 
 def rpy_to_rot(roll: float, pitch: float, yaw: float) -> np.ndarray:
-    cr, sr = math.cos(roll), math.sin(roll)
-    cp, sp = math.cos(pitch), math.sin(pitch)
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    return np.array(
-        [
-            [cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
-            [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
-            [-sp, cp * sr, cp * cr],
-        ],
-        dtype=np.float64,
-    )
+    return _core_rpy_to_rot(roll, pitch, yaw)
 
 
 def quat_xyzw_to_rot(q_xyzw: Sequence[float]) -> np.ndarray:
@@ -34,69 +37,19 @@ def quat_xyzw_to_rot(q_xyzw: Sequence[float]) -> np.ndarray:
     n = float(np.linalg.norm(q))
     if not math.isfinite(n) or n < 1e-12:
         return np.eye(3, dtype=np.float64)
-    x, y, z, w = q / n
-    xx, yy, zz = x * x, y * y, z * z
-    xy, xz, yz = x * y, x * z, y * z
-    wx, wy, wz = w * x, w * y, w * z
-    return np.array(
-        [
-            [1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)],
-            [2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)],
-            [2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)],
-        ],
-        dtype=np.float64,
-    )
+    return _core_quat_to_rot(float(q[0]), float(q[1]), float(q[2]), float(q[3]))
 
 
 def rot_to_quat_xyzw(rot: np.ndarray) -> np.ndarray:
-    m = np.asarray(rot, dtype=np.float64).reshape(3, 3)
-    tr = float(m[0, 0] + m[1, 1] + m[2, 2])
-    if tr > 0.0:
-        s = math.sqrt(tr + 1.0) * 2.0
-        qw = 0.25 * s
-        qx = (m[2, 1] - m[1, 2]) / s
-        qy = (m[0, 2] - m[2, 0]) / s
-        qz = (m[1, 0] - m[0, 1]) / s
-    elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
-        s = math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2.0
-        qw = (m[2, 1] - m[1, 2]) / s
-        qx = 0.25 * s
-        qy = (m[0, 1] + m[1, 0]) / s
-        qz = (m[0, 2] + m[2, 0]) / s
-    elif m[1, 1] > m[2, 2]:
-        s = math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2.0
-        qw = (m[0, 2] - m[2, 0]) / s
-        qx = (m[0, 1] + m[1, 0]) / s
-        qy = 0.25 * s
-        qz = (m[1, 2] + m[2, 1]) / s
-    else:
-        s = math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2.0
-        qw = (m[1, 0] - m[0, 1]) / s
-        qx = (m[0, 2] + m[2, 0]) / s
-        qy = (m[1, 2] + m[2, 1]) / s
-        qz = 0.25 * s
-    q = np.array([qx, qy, qz, qw], dtype=np.float64)
-    n = float(np.linalg.norm(q))
-    if n < 1e-12:
-        return np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float64)
-    if q[3] < 0.0:
-        q = -q
-    return q / n
+    return np.asarray(_core_rot_to_quat(rot), dtype=np.float64)
 
 
 def make_se3(rot: np.ndarray, pos: Sequence[float]) -> np.ndarray:
-    t = np.eye(4, dtype=np.float64)
-    t[:3, :3] = np.asarray(rot, dtype=np.float64).reshape(3, 3)
-    t[:3, 3] = np.asarray(pos, dtype=np.float64).reshape(3)
-    return t
+    return _core_make_se3(pos, rot)
 
 
 def invert_se3(t: np.ndarray) -> np.ndarray:
-    rot = t[:3, :3]
-    out = np.eye(4, dtype=np.float64)
-    out[:3, :3] = rot.T
-    out[:3, 3] = -rot.T @ t[:3, 3]
-    return out
+    return _core_se3_inverse(t)
 
 
 def load_t_base_lidar(sensor_frames_path: str, lidar_install: str) -> np.ndarray:

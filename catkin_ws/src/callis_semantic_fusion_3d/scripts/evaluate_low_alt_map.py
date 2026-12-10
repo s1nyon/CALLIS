@@ -33,36 +33,22 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 
+_SCRIPT_DIR = Path(__file__).resolve().parent
+_CALLIS_CORE_SRC = _SCRIPT_DIR.parents[1] / "callis_core" / "src"
+if _CALLIS_CORE_SRC.is_dir() and str(_CALLIS_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CALLIS_CORE_SRC))
+
+from callis_core.contracts import SCHEMA_VERSION as _CORE_SCHEMA_VERSION
+from callis_core.taxonomy import load_taxonomy as _load_taxonomy
+
 TOOL_NAME = "evaluate_low_alt_map"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = int(_CORE_SCHEMA_VERSION)
 DEFAULT_VOXEL_M = 0.08
 
-# Stable, map-facing semantic id space.  The classifier may change, but these
-# ids are persisted in maps and must remain stable across tools.
-CLASS_NAMES: Dict[int, str] = {
-    0: "Unknown",
-    1: "Road",
-    2: "Building",
-    3: "Vegetation",
-    4: "Grass",
-    5: "Sidewalk",
-    6: "Terrain",
-    7: "Vehicle",
-    8: "Other",
-}
-CLASS_KEYS: Dict[int, str] = {
-    0: "unknown",
-    1: "road",
-    2: "building",
-    3: "vegetation",
-    4: "grass",
-    5: "sidewalk",
-    6: "terrain",
-    7: "vehicle",
-    8: "other",
-}
-
-_SCRIPT_DIR = Path(__file__).resolve().parent
+# Stable, map-facing semantic id space sourced from Layer 0 callis_core.taxonomy.
+_TAXONOMY = _load_taxonomy()
+CLASS_NAMES: Dict[int, str] = {c.id: c.name_en for c in _TAXONOMY.classes}
+CLASS_KEYS: Dict[int, str] = {c.id: c.key for c in _TAXONOMY.classes}
 DEFAULT_CLASSES_PATH = (
     _SCRIPT_DIR.parents[1]
     / "callis_road_segmentation"

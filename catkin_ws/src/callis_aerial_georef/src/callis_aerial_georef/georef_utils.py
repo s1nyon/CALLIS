@@ -6,9 +6,21 @@ from dataclasses import dataclass, field
 import json
 import math
 from pathlib import Path
+import sys
 from typing import Optional, Tuple
 
 import numpy as np
+
+_CALLIS_CORE_SRC = Path(__file__).resolve().parents[3] / "callis_core" / "src"
+if _CALLIS_CORE_SRC.is_dir() and str(_CALLIS_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CALLIS_CORE_SRC))
+
+from callis_core.geometry import (
+    quat_to_rot as _core_quat_to_rot,
+    rot_to_quat as _core_rot_to_quat,
+    rpy_to_rot as _core_rpy_to_rot,
+    wrap_angle as _core_wrap_angle,
+)
 
 GRAVITY_ENU = np.array([0.0, 0.0, -9.80665], dtype=np.float64)
 
@@ -73,8 +85,8 @@ def log_so3(R: np.ndarray) -> np.ndarray:
 
 
 def wrap_angle(angle_rad: float) -> float:
-    """Wrap angle to (-pi, pi]."""
-    return float((angle_rad + math.pi) % (2.0 * math.pi) - math.pi)
+    """Wrap angle to [-pi, pi)."""
+    return _core_wrap_angle(angle_rad)
 
 
 def quat_to_rot(q_xyzw: np.ndarray) -> np.ndarray:
@@ -83,64 +95,17 @@ def quat_to_rot(q_xyzw: np.ndarray) -> np.ndarray:
     n = float(np.linalg.norm(q))
     if n < 1e-12:
         return np.eye(3, dtype=np.float64)
-    x, y, z, w = q / n
-    return np.array(
-        [
-            [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
-            [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
-            [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
-        ],
-        dtype=np.float64,
-    )
+    return _core_quat_to_rot(float(q[0]), float(q[1]), float(q[2]), float(q[3]))
 
 
 def rot_to_quat(R: np.ndarray) -> np.ndarray:
     """Convert 3x3 rotation matrix to unit quaternion [x, y, z, w] with w >= 0."""
-    R = np.asarray(R, dtype=np.float64).reshape(3, 3)
-    tr = float(np.trace(R))
-    if tr > 0.0:
-        s = 2.0 * math.sqrt(tr + 1.0)
-        w = 0.25 * s
-        x = (R[2, 1] - R[1, 2]) / s
-        y = (R[0, 2] - R[2, 0]) / s
-        z = (R[1, 0] - R[0, 1]) / s
-    elif R[0, 0] > R[1, 1] and R[0, 0] > R[2, 2]:
-        s = 2.0 * math.sqrt(max(1e-12, 1.0 + R[0, 0] - R[1, 1] - R[2, 2]))
-        w = (R[2, 1] - R[1, 2]) / s
-        x = 0.25 * s
-        y = (R[0, 1] + R[1, 0]) / s
-        z = (R[0, 2] + R[2, 0]) / s
-    elif R[1, 1] > R[2, 2]:
-        s = 2.0 * math.sqrt(max(1e-12, 1.0 + R[1, 1] - R[0, 0] - R[2, 2]))
-        w = (R[0, 2] - R[2, 0]) / s
-        x = (R[0, 1] + R[1, 0]) / s
-        y = 0.25 * s
-        z = (R[1, 2] + R[2, 1]) / s
-    else:
-        s = 2.0 * math.sqrt(max(1e-12, 1.0 + R[2, 2] - R[0, 0] - R[1, 1]))
-        w = (R[1, 0] - R[0, 1]) / s
-        x = (R[0, 2] + R[2, 0]) / s
-        y = (R[1, 2] + R[2, 1]) / s
-        z = 0.25 * s
-    q = np.array([x, y, z, w], dtype=np.float64)
-    n = float(np.linalg.norm(q))
-    if n < 1e-12:
-        return np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float64)
-    q /= n
-    if q[3] < 0.0:
-        q = -q
-    return q
+    return np.asarray(_core_rot_to_quat(R), dtype=np.float64)
 
 
 def rpy_to_rot(roll: float, pitch: float, yaw: float) -> np.ndarray:
     """ZYX Euler (roll, pitch, yaw) -> 3x3 rotation matrix."""
-    cr, sr = math.cos(roll), math.sin(roll)
-    cp, sp = math.cos(pitch), math.sin(pitch)
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    rx = np.array([[1.0, 0.0, 0.0], [0.0, cr, -sr], [0.0, sr, cr]], dtype=np.float64)
-    ry = np.array([[cp, 0.0, sp], [0.0, 1.0, 0.0], [-sp, 0.0, cp]], dtype=np.float64)
-    rz = np.array([[cy, -sy, 0.0], [sy, cy, 0.0], [0.0, 0.0, 1.0]], dtype=np.float64)
-    return rz @ ry @ rx
+    return _core_rpy_to_rot(roll, pitch, yaw)
 
 
 def rot_to_rpy(R: np.ndarray) -> Tuple[float, float, float]:

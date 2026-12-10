@@ -56,6 +56,7 @@ exclude_globs:
   - "catkin_ws/src/callis_satellite_roads/scripts/sam_road_demo_web.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/include/callis_semantic_fusion_3d/submap_reassemble_core.hpp"
   - "catkin_ws/src/callis_semantic_fusion_3d/src/submap_reassemble_core.cpp"
+  - "catkin_ws/src/callis_semantic_fusion_3d/src/callis_semantic_fusion_3d/live_*.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/cpp_low_alt_submap.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/evaluate_low_alt_map.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/keyframe_submap_store.py"
@@ -64,6 +65,7 @@ exclude_globs:
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_evaluate_low_alt_map.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_keyframe_submap_store.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_live_semantic_fusion.py"
+  - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_live_semantic_modules.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_submap_reassemble_cpp.py"
   - "catkin_ws/src/callis_semantic_fusion_3d/scripts/test_ugv_coop_layer.py"
 

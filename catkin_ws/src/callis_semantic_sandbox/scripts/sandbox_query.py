@@ -13,43 +13,26 @@ from __future__ import annotations
 
 import io
 import math
+import sys
 from collections import deque
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image, ImageDraw
 
+_CALLIS_CORE_SRC = Path(__file__).resolve().parents[2] / "callis_core" / "src"
+if _CALLIS_CORE_SRC.is_dir() and str(_CALLIS_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CALLIS_CORE_SRC))
+
+from callis_core.taxonomy import load_taxonomy as _load_taxonomy
+
 __all__ = ["SemanticSandbox", "DEFAULT_CLASS_NAMES", "DEFAULT_PALETTE"]
 
 
-DEFAULT_CLASS_NAMES: Dict[int, str] = {
-    0: "Unknown",
-    1: "Road",
-    2: "Building",
-    3: "Vegetation",
-    5: "Sidewalk",
-    6: "Terrain",
-    7: "Vehicle",
-    8: "Other",
-}
-
-# Colours are RGB triples, kept in a 256-entry palette so that labels can be
-# used directly as palette indices.
-_DEFAULT_RGB: Dict[int, Tuple[int, int, int]] = {
-    0: (0x64, 0x74, 0x8B),  # #64748B
-    1: (0x3B, 0x82, 0xF6),  # #3B82F6
-    2: (0xE9, 0xA2, 0x3B),  # #E9A23B
-    3: (0x16, 0x86, 0x5D),  # #16865D
-    4: (0x94, 0xA3, 0xB8),  # unused default slot, neutral slate
-    5: (0xA7, 0x8B, 0xFA),  # #A78BFA
-    6: (0xA4, 0x83, 0x65),  # #A48365
-    7: (0xEF, 0x64, 0x61),  # #EF6461
-    8: (0xCB, 0xD5, 0xE1),  # #CBD5E1
-}
-
-DEFAULT_PALETTE = np.zeros((256, 3), dtype=np.uint8)
-for _cid, _rgb in _DEFAULT_RGB.items():
-    DEFAULT_PALETTE[_cid] = _rgb
+_TAXONOMY = _load_taxonomy()
+DEFAULT_CLASS_NAMES: Dict[int, str] = {c.id: c.name_en for c in _TAXONOMY.classes}
+DEFAULT_PALETTE = _TAXONOMY.palette_lut(256)
 
 _BACKGROUND = (0x0F, 0x17, 0x2A)  # #0F172A
 _PANEL = (0x1E, 0x29, 0x3B)

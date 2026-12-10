@@ -24,9 +24,19 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 
-SOURCE_UAV = 1
-SOURCE_UGV = 2
-SOURCE_BOTH = 3
+_CALLIS_CORE_SRC = Path(__file__).resolve().parents[2] / "callis_core" / "src"
+if _CALLIS_CORE_SRC.is_dir() and str(_CALLIS_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(_CALLIS_CORE_SRC))
+
+from callis_core.contracts import SOURCE_BOTH, SOURCE_UAV, SOURCE_UGV
+from callis_core.geometry import (
+    VOXEL_KEY_BITS as _PACK_AXIS_BITS,
+    VOXEL_KEY_MASK as _PACK_AXIS_MASK,
+    VOXEL_KEY_OFFSET as _PACK_AXIS_BIAS,
+    pack_voxel_keys as _core_pack_voxel_keys,
+    quat_to_rot as _core_quat_to_rot,
+    unpack_voxel_keys as _core_unpack_voxel_keys,
+)
 
 # Crisp source-visualisation palette.  Index order is a compact lookup table
 # for 0/other, UAV, UGV, BOTH.
@@ -40,11 +50,8 @@ _SOURCE_RGB = np.asarray(
     dtype=np.uint8,
 )
 
-_PACK_AXIS_BITS = 21
-_PACK_AXIS_BIAS = 1 << 20
-_PACK_AXIS_MIN = -(1 << 20)
-_PACK_AXIS_MAX = (1 << 20) - 1
-_PACK_AXIS_MASK = (1 << _PACK_AXIS_BITS) - 1
+_PACK_AXIS_MIN = -_PACK_AXIS_BIAS
+_PACK_AXIS_MAX = _PACK_AXIS_BIAS - 1
 _UINT16_MAX = int(np.iinfo(np.uint16).max)
 _UINT32_MAX = int(np.iinfo(np.uint32).max)
 _INT16_MAX = int(np.iinfo(np.int16).max)
@@ -141,9 +148,8 @@ def _validate_key_axes(keys_n3: np.ndarray) -> None:
 def _pack_voxel_keys(keys_n3: np.ndarray) -> list:
     """Pack an ``[N, 3]`` integer key array into Python int keys.
 
-    This mirrors ``live_semantic_fusion._pack_voxel_keys`` for the supported
-    21-bit coordinate range.  Out-of-range axes raise ``ValueError`` rather
-    than silently truncating the packed key.
+    Delegates bit-packing to :func:`callis_core.geometry.pack_voxel_keys`.
+    Out-of-range axes raise ``ValueError`` rather than silently truncating.
     """
     keys = np.asarray(keys_n3, dtype=np.int64)
     if keys.size == 0:
@@ -151,18 +157,21 @@ def _pack_voxel_keys(keys_n3: np.ndarray) -> list:
     if keys.ndim != 2 or keys.shape[1] != 3:
         raise ValueError("voxel keys must have shape [N, 3]")
     _validate_key_axes(keys)
-    biased = keys + _PACK_AXIS_BIAS
-    packed = (
-        (biased[:, 0] << 42)
-        | (biased[:, 1] << 21)
-        | biased[:, 2]
-    )
-    return packed.tolist()
+    return _core_pack_voxel_keys(keys[:, 0], keys[:, 1], keys[:, 2]).tolist()
 
 
 def pack_voxel_keys(voxel_keys_k3: np.ndarray) -> np.ndarray:
     """Public vectorised variant returning an ``int64 [N]`` array."""
-    return np.asarray(_pack_voxel_keys(voxel_keys_k3), dtype=np.int64)
+    keys = np.asarray(voxel_keys_k3, dtype=np.int64)
+    if keys.size == 0:
+        return np.empty(0, dtype=np.int64)
+    if keys.ndim != 2 or keys.shape[1] != 3:
+        raise ValueError("voxel keys must have shape [N, 3]")
+    _validate_key_axes(keys)
+    return np.ascontiguousarray(
+        _core_pack_voxel_keys(keys[:, 0], keys[:, 1], keys[:, 2]),
+        dtype=np.int64,
+    )
 
 
 def unpack_voxel_keys(packed_keys: Any) -> np.ndarray:
@@ -170,15 +179,8 @@ def unpack_voxel_keys(packed_keys: Any) -> np.ndarray:
     packed = np.asarray(packed_keys, dtype=np.int64)
     scalar = packed.ndim == 0
     flat = packed.reshape(-1)
-    decoded = np.stack(
-        (
-            (flat >> 42) & _PACK_AXIS_MASK,
-            (flat >> 21) & _PACK_AXIS_MASK,
-            flat & _PACK_AXIS_MASK,
-        ),
-        axis=1,
-    ).astype(np.int64, copy=False)
-    decoded -= _PACK_AXIS_BIAS
+    ix, iy, iz = _core_unpack_voxel_keys(flat)
+    decoded = np.stack((ix, iy, iz), axis=1).astype(np.int64, copy=False)
     if scalar:
         return decoded[0]
     return decoded.reshape(packed.shape + (3,))
@@ -389,18 +391,7 @@ def _quat_xyzw_to_matrix(quat: Any) -> np.ndarray:
     norm = float(np.linalg.norm(q))
     if norm < 1e-12:
         return np.eye(3, dtype=np.float64)
-    x, y, z, w = q / norm
-    xx, yy, zz = x * x, y * y, z * z
-    xy, xz, yz = x * y, x * z, y * z
-    wx, wy, wz = w * x, w * y, w * z
-    return np.asarray(
-        [
-            [1.0 - 2.0 * (yy + zz), 2.0 * (xy - wz), 2.0 * (xz + wy)],
-            [2.0 * (xy + wz), 1.0 - 2.0 * (xx + zz), 2.0 * (yz - wx)],
-            [2.0 * (xz - wy), 2.0 * (yz + wx), 1.0 - 2.0 * (xx + yy)],
-        ],
-        dtype=np.float64,
-    )
+    return _core_quat_to_rot(float(q[0]), float(q[1]), float(q[2]), float(q[3]))
 
 
 def _nearest_stamp_index(stamps_sorted: np.ndarray, stamp_ns: int) -> int:
